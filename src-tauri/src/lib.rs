@@ -7,7 +7,9 @@ use atlas_core::Atlas;
 use tauri::http::{Response, StatusCode};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, WindowEvent};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_notification::NotificationExt;
 
 pub struct AppState {
     pub atlas: Arc<Atlas>,
@@ -39,11 +41,54 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-fn close_to_tray(app: &AppHandle) -> bool {
+fn setting_bool(app: &AppHandle, key: &str, default: bool) -> bool {
     app.try_state::<AppState>()
-        .and_then(|s| s.atlas.setting("closeToTray").ok().flatten())
+        .and_then(|s| s.atlas.setting(key).ok().flatten())
         .and_then(|v| v.as_bool())
-        .unwrap_or(true)
+        .unwrap_or(default)
+}
+
+/// Texte d'un rappel : « Aujourd'hui à 14:30 · Cabinet du Dr Martin ».
+fn reminder_body(r: &atlas_core::agenda::DueReminder, today: chrono::NaiveDate) -> String {
+    let when = atlas_core::agenda::parse_when(&r.start).ok();
+    let day = when.map(|w| w.date());
+    let day_txt = match day {
+        Some(d) if d == today => "Aujourd’hui".to_string(),
+        Some(d) if d == today.succ_opt().unwrap_or(today) => "Demain".to_string(),
+        Some(d) => {
+            let w = atlas_core::agenda::weekday_fr(d);
+            let mut c = w.chars();
+            let cap: String = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
+            format!("{cap} {}", atlas_core::daily::french_date(d))
+        }
+        None => String::new(),
+    };
+    let mut body = if r.all_day { day_txt } else { format!("{day_txt} à {}", when.map(|w| w.format("%H:%M").to_string()).unwrap_or_default()) };
+    if let Some(l) = r.location.as_deref().filter(|l| !l.trim().is_empty()) {
+        body.push_str(" · ");
+        body.push_str(l);
+    }
+    body
+}
+
+/// Vérifie les rappels toutes les 30 secondes, tant qu'Atlas tourne
+/// (y compris réduit près de l'horloge).
+fn start_reminder_loop(app: AppHandle, atlas: Arc<Atlas>) {
+    std::thread::spawn(move || loop {
+        if setting_bool(&app, "remindersEnabled", true) {
+            let now = chrono::Local::now().naive_local();
+            if let Ok(due) = atlas.take_due_reminders(now) {
+                for r in due {
+                    let _ = app.notification().builder().title(&r.title).body(reminder_body(&r, now.date())).show();
+                }
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_secs(30));
+    });
+}
+
+fn close_to_tray(app: &AppHandle) -> bool {
+    setting_bool(app, "closeToTray", true)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -56,6 +101,7 @@ pub fn run() {
             Some(vec![MINIMIZED_FLAG]),
         ))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         // Images et pièces jointes : atlas://localhost/media/<fichier>
         // (http://atlas.localhost/media/<fichier> sous Windows).
         .register_uri_scheme_protocol("atlas", |ctx, request| {
@@ -80,6 +126,22 @@ pub fn run() {
             let handle = app.handle().clone();
             let atlas = Arc::new(Atlas::open(data_dir(&handle))?);
             app.manage(AppState { atlas: atlas.clone() });
+            let _ = atlas.seed_default_habits();
+            start_reminder_loop(handle.clone(), atlas.clone());
+
+            // Capture rapide depuis n'importe où : Ctrl+Alt+N.
+            let capture = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN);
+            app.handle().plugin(
+                tauri_plugin_global_shortcut::Builder::new()
+                    .with_handler(move |app, shortcut, event| {
+                        if shortcut == &capture && event.state() == ShortcutState::Pressed {
+                            show_main(app);
+                            let _ = app.emit("quick-capture", ());
+                        }
+                    })
+                    .build(),
+            )?;
+            let _ = app.global_shortcut().register(capture);
 
             // Sauvegarde quotidienne, en arrière-plan.
             std::thread::spawn(move || {
@@ -142,6 +204,25 @@ pub fn run() {
             commands::media_save,
             commands::backup_now,
             commands::backups_list,
+            commands::habits_list,
+            commands::habit_create,
+            commands::habit_update,
+            commands::day_view,
+            commands::habit_set_done,
+            commands::done_entries,
+            commands::day_note_set,
+            commands::day_note_page,
+            commands::stats,
+            commands::inbox_list,
+            commands::inbox_add,
+            commands::inbox_update,
+            commands::inbox_delete,
+            commands::inbox_move,
+            commands::events_between,
+            commands::events_upcoming,
+            commands::event_create,
+            commands::event_update,
+            commands::event_delete,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Atlas");

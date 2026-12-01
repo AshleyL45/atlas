@@ -63,10 +63,12 @@ export const GROUP_LABELS: Record<SpaceDef["group"], string> = {
 };
 
 export function spaceLabel(space: string): string {
-  const map: Record<string, string> = { notes: "Notes personnelles", culture: "Carnet de culture", anglais: "Anglais" };
+  const map: Record<string, string> = { notes: "Notes personnelles", journal: "Mon quotidien", culture: "Carnet de culture", anglais: "Anglais" };
   return map[space] ?? space;
 }
 
 export function spacePath(space: string): string {
-  return space === "notes" ? "/notes" : `/${space}`;
+  if (space === "notes") return "/notes";
+  if (space === "journal") return "/quotidien";
+  return `/${space}`;
 }

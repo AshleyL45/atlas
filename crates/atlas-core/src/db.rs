@@ -95,6 +95,75 @@ const MIGRATIONS: &[&str] = &[
         VALUES (new.rowid, new.title, new.content_text);
     END;
     "#,
+    // v2 — organisation : actions du jour, suivi, petit mot, pense-bête, agenda.
+    r#"
+    -- Une action (« Marcher », « Faire de l'anglais »…) et son rythme.
+    -- `schedule` (JSON) : {"type":"daily"} | {"type":"weekdays","days":[1,3,5]}
+    -- (1 = lundi … 7 = dimanche) | {"type":"once","date":"2026-12-01"}.
+    CREATE TABLE habits (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        icon        TEXT,
+        schedule    TEXT NOT NULL DEFAULT '{"type":"daily"}',
+        sort_key    REAL NOT NULL DEFAULT 0,
+        archived_at TEXT,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL
+    );
+
+    -- Le suivi : une ligne par action et par jour. Cocher une action écrit ici,
+    -- et le calendrier comme les statistiques lisent ici : aucune double saisie.
+    CREATE TABLE habit_logs (
+        habit_id   TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+        date       TEXT NOT NULL,
+        done       INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (habit_id, date)
+    );
+    CREATE INDEX idx_logs_date ON habit_logs(date);
+
+    -- Le petit mot du jour (privé). `page_id` : version longue, facultative.
+    CREATE TABLE day_notes (
+        date       TEXT PRIMARY KEY,
+        text       TEXT NOT NULL DEFAULT '',
+        mood       TEXT,
+        page_id    TEXT REFERENCES pages(id),
+        updated_at TEXT NOT NULL
+    );
+
+    -- Pense-bête : capture rapide, sans propriété obligatoire.
+    CREATE TABLE inbox (
+        id         TEXT PRIMARY KEY,
+        text       TEXT NOT NULL,
+        kind       TEXT,
+        done_at    TEXT,
+        moved_to   TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+
+    -- Agenda. Dates locales : `start`/`end` = « AAAA-MM-JJ » (journée entière)
+    -- ou « AAAA-MM-JJTHH:MM ». `recurrence` : null | weekly | monthly | yearly.
+    -- `notified_for` : début de la dernière occurrence déjà rappelée.
+    CREATE TABLE events (
+        id               TEXT PRIMARY KEY,
+        title            TEXT NOT NULL,
+        start            TEXT NOT NULL,
+        "end"            TEXT,
+        all_day          INTEGER NOT NULL DEFAULT 0,
+        kind             TEXT NOT NULL DEFAULT 'rdv',
+        location         TEXT,
+        notes            TEXT,
+        reminder_minutes INTEGER,
+        recurrence       TEXT,
+        notified_for     TEXT,
+        created_at       TEXT NOT NULL,
+        updated_at       TEXT NOT NULL,
+        deleted_at       TEXT
+    );
+    CREATE INDEX idx_events_start ON events(start);
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

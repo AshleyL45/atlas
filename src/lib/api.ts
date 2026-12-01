@@ -102,3 +102,113 @@ export const api = {
 export function errorText(e: unknown): string {
   return typeof e === "string" ? e : e instanceof Error ? e.message : "Une erreur est survenue.";
 }
+
+// ---------------------------------------------------------------- Quotidien
+
+export type Schedule =
+  | { type: "daily" }
+  | { type: "weekdays"; days: number[] }
+  | { type: "once"; date: string };
+
+export interface Habit {
+  id: string;
+  name: string;
+  icon: string | null;
+  schedule: Schedule;
+  sortKey: number;
+  archivedAt: string | null;
+}
+
+export interface DayNote {
+  date: string;
+  text: string;
+  mood: string | null;
+  pageId: string | null;
+}
+
+export interface DayView {
+  date: string;
+  habits: { habit: Habit; done: boolean }[];
+  note: DayNote;
+}
+
+export interface DoneEntry {
+  date: string;
+  habitId: string;
+  name: string;
+  icon: string | null;
+}
+
+export interface Stats {
+  from: string;
+  to: string;
+  weeks: string[];
+  activeDays: number;
+  habits: { habitId: string; name: string; icon: string | null; doneDays: number; weekly: number[] }[];
+}
+
+export type InboxKind = "achat" | "video" | "idee" | "question" | "tache" | "sujet" | "info";
+
+export interface InboxItem {
+  id: string;
+  text: string;
+  kind: InboxKind | null;
+  doneAt: string | null;
+  movedTo: string | null;
+  createdAt: string;
+}
+
+export type EventKind = "rdv" | "seance" | "autre";
+export type Recurrence = "weekly" | "monthly" | "yearly";
+
+export interface CalEvent {
+  id: string;
+  title: string;
+  start: string;
+  end: string | null;
+  allDay: boolean;
+  kind: EventKind;
+  location: string | null;
+  notes: string | null;
+  reminderMinutes: number | null;
+  recurrence: Recurrence | null;
+}
+
+export interface Occurrence {
+  event: CalEvent;
+  start: string;
+  end: string | null;
+}
+
+export type EventInput = Omit<CalEvent, "id">;
+
+export const daily = {
+  habits: (includeArchived = false) => invoke<Habit[]>("habits_list", { includeArchived }),
+  createHabit: (name: string, icon: string | null, schedule: Schedule) => invoke<Habit>("habit_create", { name, icon, schedule }),
+  updateHabit: (
+    id: string,
+    patch: { name?: string; icon?: string | null; schedule?: Schedule; sortKey?: number; archived?: boolean },
+  ) => invoke<Habit>("habit_update", { id, patch }),
+  day: (date: string) => invoke<DayView>("day_view", { date }),
+  setDone: (habitId: string, date: string, done: boolean) => invoke<void>("habit_set_done", { habitId, date, done }),
+  doneEntries: (from: string, to: string) => invoke<DoneEntry[]>("done_entries", { from, to }),
+  setNote: (date: string, text: string, mood: string | null = null) => invoke<DayNote>("day_note_set", { date, text, mood }),
+  notePage: (date: string) => invoke<string>("day_note_page", { date }),
+  stats: (from: string, to: string) => invoke<Stats>("stats", { from, to }),
+};
+
+export const inbox = {
+  list: (includeDone = false) => invoke<InboxItem[]>("inbox_list", { includeDone }),
+  add: (text: string, kind: InboxKind | null = null) => invoke<InboxItem>("inbox_add", { text, kind }),
+  update: (id: string, patch: { text?: string; kind?: InboxKind | null; done?: boolean }) => invoke<InboxItem>("inbox_update", { id, patch }),
+  remove: (id: string) => invoke<void>("inbox_delete", { id }),
+  move: (id: string, space: string) => invoke<string>("inbox_move", { id, space }),
+};
+
+export const agenda = {
+  between: (from: string, to: string) => invoke<Occurrence[]>("events_between", { from, to }),
+  upcoming: (limit = 5) => invoke<Occurrence[]>("events_upcoming", { limit }),
+  create: (input: EventInput) => invoke<CalEvent>("event_create", { input }),
+  update: (id: string, input: EventInput) => invoke<CalEvent>("event_update", { id, input }),
+  remove: (id: string) => invoke<void>("event_delete", { id }),
+};

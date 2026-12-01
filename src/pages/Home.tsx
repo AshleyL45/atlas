@@ -1,23 +1,39 @@
-import { ArrowRight, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+// Tableau de bord : où j'en suis aujourd'hui, en un coup d'œil.
+import { Plus } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { DayNoteBox } from "../components/daily/DayNoteBox";
+import { HabitChecklist, useDay } from "../components/daily/HabitChecklist";
+import { CaptureInput, InboxRow, useInbox } from "../components/daily/InboxList";
+import { UpcomingList } from "../components/daily/UpcomingList";
+import { WeekStrip } from "../components/daily/WeekStrip";
 import { useToast } from "../components/Toast";
 import { api, errorText, type PageSummary } from "../lib/api";
+import { useOnChange } from "../lib/bus";
+import { today } from "../lib/dates";
 import { greeting, relativeDate, todayLabel } from "../lib/format";
 import { spaceLabel } from "../lib/spaces";
 
-const ROADMAP = [
-  { phase: 2, title: "Organisation", text: "Actions du jour, petit mot, pense-bête, calendrier et rappels." },
-  { phase: 3, title: "Connaissances", text: "Carnet de culture, frise, banque de thèmes, liens entre pages." },
-  { phase: 4, title: "Anglais", text: "Séances, programme, flashcards, lectures par chapitre." },
-  { phase: 5, title: "Claude", text: "Connexion directe et mode copier-coller, journal de l’IA." },
-];
+function DoneCount({ date }: { date: string }) {
+  const { day } = useDay(date);
+  if (!day || day.habits.length === 0) return null;
+  const n = day.habits.filter((h) => h.done).length;
+  if (n === 0) return null;
+  return <span className="muted small">{`${n} faite${n > 1 ? "s" : ""}`}</span>;
+}
 
 export function Home() {
   const [recent, setRecent] = useState<PageSummary[] | null>(null);
+  const { items } = useInbox(false);
   const navigate = useNavigate();
   const toast = useToast();
-  useEffect(() => { api.recentPages(6).then(setRecent).catch(() => setRecent([])); }, []);
+  const date = today();
+
+  const loadRecent = useCallback(() => {
+    api.recentPages(5).then((r) => setRecent(r.filter((p) => p.space !== "journal"))).catch(() => setRecent([]));
+  }, []);
+  useEffect(loadRecent, [loadRecent]);
+  useOnChange(["pages"], loadRecent);
 
   const newNote = async () => {
     try { const p = await api.createPage({ space: "notes" }); navigate(`/page/${p.id}`); } catch (e) { toast(errorText(e)); }
@@ -34,14 +50,57 @@ export function Home() {
       </div>
 
       <div className="grid-3">
-        <section className="card span-2">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-            <h2>Dernières pages</h2>
-            <Link to="/notes" style={{ fontSize: 12, color: "var(--muted)", textDecoration: "none" }}>Toutes les notes</Link>
+        <section className="card">
+          <div className="card-head">
+            <h2>Aujourd’hui</h2>
+            <DoneCount date={date} />
           </div>
-          {recent && recent.length === 0 && (
-            <p style={{ color: "var(--muted)", margin: 0 }}>Vos pages récentes apparaîtront ici. Commencez par une note.</p>
-          )}
+          <HabitChecklist date={date} emptyHint={<>Aucune action prévue aujourd’hui. <Link to="/quotidien" className="card-link">Ajouter une action</Link></>} />
+          <Link to="/quotidien" className="card-link" style={{ display: "inline-block", marginTop: 10, paddingLeft: 8 }}>Gérer mes actions</Link>
+        </section>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <section className="card">
+            <div className="card-head"><h2>Petit mot du jour</h2></div>
+            <DayNoteBox date={date} />
+          </section>
+          <section className="card">
+            <div className="card-head">
+              <h2>Cette semaine</h2>
+              <Link to="/calendrier" className="card-link">Calendrier</Link>
+            </div>
+            <WeekStrip />
+          </section>
+        </div>
+
+        <section className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="card-head" style={{ marginBottom: 0 }}>
+            <h2>Pense-bête</h2>
+            <Link to="/pense-bete" className="card-link">Tout voir</Link>
+          </div>
+          <CaptureInput />
+          <div>
+            {items?.slice(0, 5).map((it) => <InboxRow key={it.id} item={it} />)}
+            {items && items.length === 0 && <p className="muted small" style={{ margin: "4px 0" }}>Rien en attente. Notez ici tout ce qui vous passe par la tête.</p>}
+            {items && items.length > 5 && <Link to="/pense-bete" className="card-link">+ {items.length - 5} autre{items.length - 5 > 1 ? "s" : ""}</Link>}
+          </div>
+          <span className="muted small" style={{ marginTop: "auto" }}>Astuce : <span className="kbd">Ctrl Alt N</span> pour noter depuis n’importe où.</span>
+        </section>
+
+        <section className="card">
+          <div className="card-head">
+            <h2>À venir</h2>
+            <Link to="/calendrier" className="card-link">Ajouter</Link>
+          </div>
+          <UpcomingList limit={4} />
+        </section>
+
+        <section className="card span-2">
+          <div className="card-head">
+            <h2>Dernières pages</h2>
+            <Link to="/notes" className="card-link">Toutes les notes</Link>
+          </div>
+          {recent && recent.length === 0 && <p className="muted small" style={{ margin: 0 }}>Vos pages récentes apparaîtront ici.</p>}
           {recent?.map((p) => (
             <Link key={p.id} to={`/page/${p.id}`} className="list-row">
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -51,32 +110,6 @@ export function Home() {
               <span className="list-meta" style={{ whiteSpace: "nowrap" }}>{spaceLabel(p.space)} · {relativeDate(p.updatedAt)}</span>
             </Link>
           ))}
-        </section>
-
-        <section className="card card-soft">
-          <h2>Raccourcis</h2>
-          <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 12, fontSize: 13.5, color: "var(--text-2)" }}>
-            <li><span className="kbd">Ctrl K</span>&nbsp; rechercher partout</li>
-            <li><span className="kbd">Ctrl N</span>&nbsp; nouvelle note</li>
-            <li><span className="kbd">/</span>&nbsp; insérer un bloc dans une page</li>
-            <li>Glissez ou collez une image directement dans une page.</li>
-          </ul>
-        </section>
-
-        <section className="card span-2" style={{ gridColumn: "1 / -1" }}>
-          <h2>Bientôt dans Atlas</h2>
-          <div className="grid-2" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 16 }}>
-            {ROADMAP.map((r) => (
-              <div key={r.phase} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span className="pill pill-accent" style={{ alignSelf: "flex-start" }}>Phase {r.phase}</span>
-                <strong style={{ fontWeight: 600 }}>{r.title}</strong>
-                <span style={{ fontSize: 13, color: "var(--muted)" }}>{r.text}</span>
-              </div>
-            ))}
-          </div>
-          <Link to="/parametres" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 16, fontSize: 13, color: "var(--accent-text)", textDecoration: "none" }}>
-            Personnaliser l’apparence <ArrowRight size={14} />
-          </Link>
         </section>
       </div>
     </div>

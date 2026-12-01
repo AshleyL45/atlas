@@ -30,11 +30,15 @@ export function SettingsPage() {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   const [trash, setTrash] = useState<PageSummary[]>([]);
 
-  const loadTrash = () =>
-    api.listPages("notes", true).then((all) => api.listPages("notes").then((live) => {
+  const loadTrash = async () => {
+    const out: PageSummary[] = [];
+    for (const space of ["notes", "journal"]) {
+      const [all, live] = await Promise.all([api.listPages(space, true), api.listPages(space)]);
       const liveIds = new Set(live.map((p) => p.id));
-      setTrash(all.filter((p) => !liveIds.has(p.id)));
-    }));
+      out.push(...all.filter((p) => !liveIds.has(p.id)));
+    }
+    setTrash(out);
+  };
 
   useEffect(() => {
     api.appInfo().then(setInfo).catch(() => {});
@@ -89,6 +93,23 @@ export function SettingsPage() {
         <div className="setting-row">
           <div><div className="label">Fermer = réduire près de l’horloge</div><div className="hint">Pour quitter vraiment : clic droit sur l’icône Atlas, puis « Quitter ».</div></div>
           <Toggle checked={settings.closeToTray} onChange={(v) => update("closeToTray", v)} label="Réduire à la fermeture" />
+        </div>
+      </section>
+
+      <section className="settings-section">
+        <h2>Rappels et capture</h2>
+        <p>Les notifications Windows fonctionnent tant qu’Atlas tourne, même réduit près de l’horloge.</p>
+        <div className="setting-row">
+          <div><div className="label">Rappels des rendez-vous</div><div className="hint">Selon le rappel choisi pour chaque événement.</div></div>
+          <Toggle checked={settings.remindersEnabled} onChange={(v) => update("remindersEnabled", v)} label="Rappels des rendez-vous" />
+        </div>
+        <div className="setting-row">
+          <div><div className="label">Statistiques de Mon quotidien</div><div className="hint">Purement informatives. Masquez-les si elles vous pèsent.</div></div>
+          <Toggle checked={settings.showStats} onChange={(v) => update("showStats", v)} label="Afficher les statistiques" />
+        </div>
+        <div className="setting-row">
+          <div><div className="label">Capture rapide</div><div className="hint">Noter dans le pense-bête depuis n’importe quelle application.</div></div>
+          <span className="kbd" style={{ fontSize: 12, padding: "3px 8px" }}>Ctrl Alt N</span>
         </div>
       </section>
 

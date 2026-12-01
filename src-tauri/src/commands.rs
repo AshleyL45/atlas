@@ -149,3 +149,108 @@ fn percent_decode(s: &str) -> String {
     }
     String::from_utf8_lossy(&out).into_owned()
 }
+
+// ---------------------------------------------------------------- Quotidien
+
+use atlas_core::agenda::{Event, EventInput, Occurrence};
+use atlas_core::daily::{DayNote, DayView, DoneEntry, Habit, HabitPatch, Schedule, Stats};
+use atlas_core::inbox::{InboxItem, InboxPatch};
+
+#[tauri::command]
+pub fn habits_list(state: State<AppState>, include_archived: Option<bool>) -> R<Vec<Habit>> {
+    state.atlas.list_habits(include_archived.unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn habit_create(state: State<AppState>, name: String, icon: Option<String>, schedule: Option<Schedule>) -> R<Habit> {
+    state.atlas.create_habit(&name, icon, schedule.unwrap_or(Schedule::Daily), &ME)
+}
+
+#[tauri::command]
+pub fn habit_update(state: State<AppState>, id: String, patch: HabitPatch) -> R<Habit> {
+    state.atlas.update_habit(&id, patch, &ME)
+}
+
+#[tauri::command]
+pub fn day_view(state: State<AppState>, date: String) -> R<DayView> {
+    state.atlas.day_view(&date)
+}
+
+#[tauri::command]
+pub fn habit_set_done(state: State<AppState>, habit_id: String, date: String, done: bool) -> R<()> {
+    state.atlas.set_habit_done(&habit_id, &date, done, &ME)
+}
+
+#[tauri::command]
+pub fn done_entries(state: State<AppState>, from: String, to: String) -> R<Vec<DoneEntry>> {
+    state.atlas.done_entries(&from, &to)
+}
+
+#[tauri::command]
+pub fn day_note_set(state: State<AppState>, date: String, text: String, mood: Option<String>) -> R<DayNote> {
+    state.atlas.set_day_note(&date, &text, mood, &ME)
+}
+
+#[tauri::command]
+pub fn day_note_page(state: State<AppState>, date: String) -> R<String> {
+    state.atlas.day_note_page(&date)
+}
+
+#[tauri::command]
+pub fn stats(state: State<AppState>, from: String, to: String) -> R<Stats> {
+    state.atlas.stats(&from, &to)
+}
+
+// ---------------------------------------------------------------- Pense-bête
+
+#[tauri::command]
+pub fn inbox_list(state: State<AppState>, include_done: Option<bool>) -> R<Vec<InboxItem>> {
+    state.atlas.inbox_list(include_done.unwrap_or(false))
+}
+
+#[tauri::command]
+pub fn inbox_add(state: State<AppState>, text: String, kind: Option<String>) -> R<InboxItem> {
+    state.atlas.inbox_add(&text, kind, &ME)
+}
+
+#[tauri::command]
+pub fn inbox_update(state: State<AppState>, id: String, patch: InboxPatch) -> R<InboxItem> {
+    state.atlas.inbox_update(&id, patch, &ME)
+}
+
+#[tauri::command]
+pub fn inbox_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.inbox_delete(&id, &ME)
+}
+
+#[tauri::command]
+pub fn inbox_move(state: State<AppState>, id: String, space: String) -> R<String> {
+    state.atlas.inbox_move_to_page(&id, &space, &ME)
+}
+
+// ---------------------------------------------------------------- Agenda
+
+#[tauri::command]
+pub fn events_between(state: State<AppState>, from: String, to: String) -> R<Vec<Occurrence>> {
+    state.atlas.events_between(&from, &to)
+}
+
+#[tauri::command]
+pub fn events_upcoming(state: State<AppState>, limit: Option<usize>) -> R<Vec<Occurrence>> {
+    state.atlas.upcoming_events(chrono::Local::now().naive_local(), limit.unwrap_or(5))
+}
+
+#[tauri::command]
+pub fn event_create(state: State<AppState>, input: EventInput) -> R<Event> {
+    state.atlas.create_event(input, &ME)
+}
+
+#[tauri::command]
+pub fn event_update(state: State<AppState>, id: String, input: EventInput) -> R<Event> {
+    state.atlas.update_event(&id, input, &ME)
+}
+
+#[tauri::command]
+pub fn event_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_event(&id, &ME)
+}

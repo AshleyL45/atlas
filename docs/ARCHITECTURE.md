@@ -45,6 +45,18 @@ Ce document explique les choix techniques, ce qui est en place, et les limites c
 | `change_log` | Journal de toutes les modifications : qui (`user`, `ai:claude`, `system`), quoi, état avant/après. Base du futur « Journal de l'IA » et de l'annulation en un clic. |
 | `pages_fts` | Index de recherche plein texte, tenu à jour par déclencheurs. |
 
+### Ajouts de la v2 (organisation)
+
+| Table | Rôle |
+| --- | --- |
+| `habits` | Les actions (« Marcher »…) et leur rythme : tous les jours, certains jours, une seule fois. Archiver une action la retire des jours suivants sans effacer son historique. |
+| `habit_logs` | Une ligne par action et par jour. **Source unique** : le tableau de bord, Mon quotidien, le calendrier et les statistiques la lisent tous. Remplace « Mon rythme » et « Suivi quotidien » de Notion sans doublon. |
+| `day_notes` | Le petit mot du jour, privé (seule la personne peut l'écrire ; jamais exposé à une IA). Une version longue peut être ouverte comme page de l'espace `journal`. |
+| `inbox` | Le pense-bête. Ranger une note crée une page et retire la note du pense-bête sans l'effacer. |
+| `events` | L'agenda, en dates locales. Répétition hebdomadaire, mensuelle (31 → dernier jour du mois) ou annuelle. `notified_for` garantit qu'une occurrence n'est rappelée qu'une fois ; un rappel manqué depuis plus de 6 h (PC éteint) n'est pas envoyé en retard. |
+
+Les rappels sont vérifiés toutes les 30 secondes par Atlas, y compris réduit près de l'horloge, et envoyés comme notifications Windows. La capture rapide (`Ctrl+Alt+N`) est un raccourci global.
+
 Les migrations sont numérotées (`PRAGMA user_version`) et appliquées au démarrage dans une transaction. Une migration publiée n'est jamais modifiée.
 
 **Préparé pour la synchronisation.** Identifiants UUID, dates de modification partout, journal des changements : ces trois éléments rendent possible une synchronisation future (iPad, second PC) sans refonte.
@@ -70,11 +82,13 @@ Une page stocke une image sous la forme `atlas-media:<fichier>`, indépendante d
 
 La variable d'environnement `ATLAS_DATA_DIR` permet de lancer Atlas sur un autre dossier. Les données de test ne sont jamais mélangées aux vraies.
 
-## Limites connues (v0.1)
+## Limites connues (v0.2)
 
 - **Application non signée** : avertissement Windows au premier lancement. Une signature de code coûte environ 100 à 300 € par an ; inutile pour un usage personnel.
 - **Pas encore de mise à jour automatique** : il faut installer la nouvelle version par-dessus. Prévu en phase 6 (nécessite une clé de signature des mises à jour).
 - **Déplacement de blocs à la souris** (poignée « ⋮⋮ ») : prévu ; en attendant, couper-coller.
 - **Liens internes entre pages et liens retour** : phase 3.
 - **Pièces jointes PDF dans l'éditeur** : la base les accepte déjà ; l'insertion dans les pages arrive avec les fiches de culture (phase 3).
+- **Rappels** : envoyés seulement si Atlas tourne (c'est le cas par défaut, lancé au démarrage de Windows). Un clic sur la notification n'ouvre pas encore l'événement.
+- **Répétitions** : une modification s'applique à toutes les occurrences (pas encore d'exception pour une seule date).
 - Les images collées depuis un site web sous forme de données intégrées sont conservées telles quelles dans la page plutôt que copiées dans `medias\`.

@@ -9,9 +9,18 @@ export interface Settings {
   accent: Accent;
   sidebarCollapsed: boolean;
   closeToTray: boolean;
+  showStats: boolean;
+  remindersEnabled: boolean;
 }
 
-const DEFAULTS: Settings = { theme: "system", accent: "bleu", sidebarCollapsed: false, closeToTray: true };
+const DEFAULTS: Settings = {
+  theme: "system",
+  accent: "bleu",
+  sidebarCollapsed: false,
+  closeToTray: true,
+  showStats: true,
+  remindersEnabled: true,
+};
 
 interface Ctx {
   settings: Settings;
