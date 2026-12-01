@@ -35,10 +35,18 @@ Pour changer d'ordinateur, copiez ce dossier. Pour une sécurité maximale, copi
 | `Ctrl` `Alt` `N` | Noter dans le pense-bête, depuis n'importe quelle application |
 | `/` dans une page | Insérer un bloc : titre, liste, cases à cocher, encadré, tableau, image, code… |
 | `[[` dans une page | Lier une autre page (et créer un lien retour) |
+| `Espace`, puis `1` ou `2` | En révision de flashcards : retourner la carte, puis « Pas encore » ou « Je savais » |
 | Sélectionner du texte | Gras, italique, souligné, surligné, lien |
 | Glisser ou coller une image | Elle est ajoutée à la page et copiée dans `medias\` |
 
 Atlas se lance avec Windows et reste discrètement près de l'horloge, ce qui permettra les rappels. Fermer la fenêtre la réduit ; pour quitter vraiment, faites un clic droit sur l'icône Atlas près de l'horloge, puis **Quitter**. Les deux comportements se règlent dans **Paramètres**.
+
+### L'anglais en bref
+
+- **Préparer ma séance** copie tout votre contexte (programme, propositions, erreurs, niveau, charte) : collez-le dans une conversation avec Claude.
+- **Programme** : une file de séances que vous réorganisez en glissant. Les dates sont indicatives et glissent si vous faites une pause.
+- **Flashcards** : un tableau sous un titre « Vocabulaire », « Expressions » ou « Mots et constructions » (mot, sens, exemple) devient un paquet de cartes. Le bouton **Réviser ce chapitre** ou **Réviser ce cours** met le paquet à jour. Vos cartes ajoutées à la main et votre progression sont conservées.
+- **Rappel de révision** facultatif dans **Paramètres** : une notification par jour, seulement s'il y a des cartes à revoir.
 
 ## Avancement
 
@@ -47,7 +55,7 @@ Atlas se lance avec Windows et reste discrètement près de l'horloge, ce qui pe
 | 1. Fondations | Application Windows, base locale, navigation, thèmes clair et sombre, éditeur, images, enregistrement automatique, versions, corbeille, sauvegardes | ✅ Version 0.1 |
 | 2. Organisation | Tableau de bord, actions du jour, petit mot, pense-bête, calendrier, rappels, capture rapide | ✅ Version 0.2 |
 | 3. Connaissances | Carnet de culture (galerie, liste, tableau, frise), fiches et modèles, domaines, liens [[…]] et liens retour, banque de thèmes, import Notion | ✅ Version 0.3 |
-| 4. Anglais | Séances, programme, propositions, journal d'erreurs, cours, flashcards, lectures | À venir |
+| 4. Anglais | Séances et comptes rendus, programme souple, propositions, bloc-notes, journal d'erreurs, cours et fiches, flashcards (révision espacée, quiz), lectures par chapitre, niveau CECRL, Mes apprentissages | ✅ Version 0.4 |
 | 5. IA | Serveur MCP pour Claude, mode copier-coller, permissions, journal de l'IA | À venir |
 | 6. Migration et fiabilité | Import Notion, exports, restauration | À venir |
 

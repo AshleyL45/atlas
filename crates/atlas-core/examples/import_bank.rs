@@ -9,6 +9,11 @@ fn main() {
     };
     let atlas = atlas_core::Atlas::open(dir).expect("ouverture");
     let text = std::fs::read_to_string(md).expect("lecture");
-    let r = atlas.import_theme_bank(&text, false, &atlas_core::Actor::System).expect("import");
-    println!("{} sujets importés, {} catégories créées, {} doublons", r.themes_created, r.categories_created, r.duplicates);
+    let r = atlas
+        .import_theme_bank(&text, false, &atlas_core::Actor::System)
+        .expect("import");
+    println!(
+        "{} sujets importés, {} catégories créées, {} doublons",
+        r.themes_created, r.categories_created, r.duplicates
+    );
 }

@@ -52,8 +52,14 @@ pub fn settings_set(state: State<AppState>, key: String, value: serde_json::Valu
 }
 
 #[tauri::command]
-pub fn pages_list(state: State<AppState>, space: String, include_deleted: Option<bool>) -> R<Vec<PageSummary>> {
-    state.atlas.list_pages(&space, include_deleted.unwrap_or(false))
+pub fn pages_list(
+    state: State<AppState>,
+    space: String,
+    include_deleted: Option<bool>,
+) -> R<Vec<PageSummary>> {
+    state
+        .atlas
+        .list_pages(&space, include_deleted.unwrap_or(false))
 }
 
 #[tauri::command]
@@ -92,7 +98,11 @@ pub fn page_delete_forever(state: State<AppState>, id: String) -> R<()> {
 }
 
 #[tauri::command]
-pub fn pages_search(state: State<AppState>, query: String, limit: Option<u32>) -> R<Vec<SearchHit>> {
+pub fn pages_search(
+    state: State<AppState>,
+    query: String,
+    limit: Option<u32>,
+) -> R<Vec<SearchHit>> {
     state.atlas.search_pages(&query, limit.unwrap_or(20))
 }
 
@@ -138,7 +148,10 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Some(b) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            if let Some(b) = s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
                 out.push(b);
                 i += 3;
                 continue;
@@ -162,8 +175,15 @@ pub fn habits_list(state: State<AppState>, include_archived: Option<bool>) -> R<
 }
 
 #[tauri::command]
-pub fn habit_create(state: State<AppState>, name: String, icon: Option<String>, schedule: Option<Schedule>) -> R<Habit> {
-    state.atlas.create_habit(&name, icon, schedule.unwrap_or(Schedule::Daily), &ME)
+pub fn habit_create(
+    state: State<AppState>,
+    name: String,
+    icon: Option<String>,
+    schedule: Option<Schedule>,
+) -> R<Habit> {
+    state
+        .atlas
+        .create_habit(&name, icon, schedule.unwrap_or(Schedule::Daily), &ME)
 }
 
 #[tauri::command]
@@ -187,7 +207,12 @@ pub fn done_entries(state: State<AppState>, from: String, to: String) -> R<Vec<D
 }
 
 #[tauri::command]
-pub fn day_note_set(state: State<AppState>, date: String, text: String, mood: Option<String>) -> R<DayNote> {
+pub fn day_note_set(
+    state: State<AppState>,
+    date: String,
+    text: String,
+    mood: Option<String>,
+) -> R<DayNote> {
     state.atlas.set_day_note(&date, &text, mood, &ME)
 }
 
@@ -237,7 +262,9 @@ pub fn events_between(state: State<AppState>, from: String, to: String) -> R<Vec
 
 #[tauri::command]
 pub fn events_upcoming(state: State<AppState>, limit: Option<usize>) -> R<Vec<Occurrence>> {
-    state.atlas.upcoming_events(chrono::Local::now().naive_local(), limit.unwrap_or(5))
+    state
+        .atlas
+        .upcoming_events(chrono::Local::now().naive_local(), limit.unwrap_or(5))
 }
 
 #[tauri::command]
@@ -341,7 +368,11 @@ pub fn pages_backlinks(state: State<AppState>, id: String) -> R<Vec<PageSummary>
 }
 
 #[tauri::command]
-pub fn pages_find(state: State<AppState>, query: String, limit: Option<u32>) -> R<Vec<PageSummary>> {
+pub fn pages_find(
+    state: State<AppState>,
+    query: String,
+    limit: Option<u32>,
+) -> R<Vec<PageSummary>> {
     state.atlas.find_pages_by_title(&query, limit.unwrap_or(8))
 }
 
@@ -353,12 +384,21 @@ pub fn theme_categories(state: State<AppState>) -> R<Vec<ThemeCategory>> {
 }
 
 #[tauri::command]
-pub fn theme_category_create(state: State<AppState>, name: String, emoji: Option<String>) -> R<ThemeCategory> {
+pub fn theme_category_create(
+    state: State<AppState>,
+    name: String,
+    emoji: Option<String>,
+) -> R<ThemeCategory> {
     state.atlas.create_theme_category(&name, emoji)
 }
 
 #[tauri::command]
-pub fn theme_category_update(state: State<AppState>, id: String, name: String, emoji: Option<String>) -> R<()> {
+pub fn theme_category_update(
+    state: State<AppState>,
+    id: String,
+    name: String,
+    emoji: Option<String>,
+) -> R<()> {
     state.atlas.update_theme_category(&id, &name, emoji)
 }
 
@@ -373,7 +413,12 @@ pub fn themes_list(state: State<AppState>) -> R<Vec<Theme>> {
 }
 
 #[tauri::command]
-pub fn theme_add(state: State<AppState>, title: String, category_id: Option<String>, format: Option<String>) -> R<Theme> {
+pub fn theme_add(
+    state: State<AppState>,
+    title: String,
+    category_id: Option<String>,
+    format: Option<String>,
+) -> R<Theme> {
     state.atlas.add_theme(&title, category_id, format, &ME)
 }
 
@@ -388,7 +433,11 @@ pub fn theme_delete(state: State<AppState>, id: String) -> R<()> {
 }
 
 #[tauri::command]
-pub fn theme_random(state: State<AppState>, category_id: Option<String>, seed: u64) -> R<Option<Theme>> {
+pub fn theme_random(
+    state: State<AppState>,
+    category_id: Option<String>,
+    seed: u64,
+) -> R<Option<Theme>> {
     state.atlas.random_theme(category_id.as_deref(), seed)
 }
 
@@ -415,4 +464,327 @@ pub fn page_duplicate(state: State<AppState>, id: String) -> R<String> {
 #[tauri::command]
 pub fn theme_category_delete_all(state: State<AppState>, id: String) -> R<u32> {
     state.atlas.delete_theme_category_with_themes(&id, &ME)
+}
+
+// ---------------------------------------------------------------- Apprentissages
+
+use atlas_core::cards::{Card, Deck, SyncReport};
+use atlas_core::learning::{
+    Assessment, Course, CoursePatch, ErrorEntry, LearningContext, NewCourse, NoteItem, Proposal,
+    ReviewNotion, Session, SessionPatch, Subject,
+};
+use atlas_core::reading::{Book, BookInput, Chapter};
+
+#[tauri::command]
+pub fn subjects_list(state: State<AppState>, include_archived: Option<bool>) -> R<Vec<Subject>> {
+    state.atlas.list_subjects(include_archived.unwrap_or(false))
+}
+#[tauri::command]
+pub fn subject_english(state: State<AppState>) -> R<Subject> {
+    state.atlas.english()
+}
+#[tauri::command]
+pub fn subject_create(state: State<AppState>, name: String, icon: Option<String>) -> R<Subject> {
+    state.atlas.create_subject(&name, icon)
+}
+#[tauri::command]
+pub fn subject_update(
+    state: State<AppState>,
+    id: String,
+    name: Option<String>,
+    archived: Option<bool>,
+) -> R<()> {
+    state.atlas.update_subject(&id, name, None, archived)
+}
+#[tauri::command]
+pub fn courses_list(state: State<AppState>, subject_id: String) -> R<Vec<Course>> {
+    state.atlas.list_courses(&subject_id)
+}
+#[tauri::command]
+pub fn course_get(state: State<AppState>, page_id: String) -> R<Course> {
+    state.atlas.get_course(&page_id)
+}
+#[tauri::command]
+pub fn course_create(state: State<AppState>, course: NewCourse) -> R<Course> {
+    state.atlas.create_course(course, &ME)
+}
+#[tauri::command]
+pub fn course_update(state: State<AppState>, page_id: String, patch: CoursePatch) -> R<Course> {
+    state.atlas.update_course(&page_id, patch, &ME)
+}
+#[tauri::command]
+pub fn sessions_list(
+    state: State<AppState>,
+    subject_id: String,
+    status: Option<String>,
+) -> R<Vec<Session>> {
+    state.atlas.list_sessions(&subject_id, status.as_deref())
+}
+#[tauri::command]
+pub fn session_get(state: State<AppState>, id: String) -> R<Session> {
+    state.atlas.get_session(&id)
+}
+#[tauri::command]
+pub fn session_create(
+    state: State<AppState>,
+    subject_id: String,
+    patch: SessionPatch,
+) -> R<Session> {
+    state.atlas.create_session(&subject_id, patch, &ME)
+}
+#[tauri::command]
+pub fn session_update(state: State<AppState>, id: String, patch: SessionPatch) -> R<Session> {
+    state.atlas.update_session(&id, patch, &ME)
+}
+#[tauri::command]
+pub fn session_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_session(&id, &ME)
+}
+#[tauri::command]
+pub fn sessions_reorder(state: State<AppState>, ids: Vec<String>) -> R<()> {
+    state.atlas.reorder_queue(&ids)
+}
+#[tauri::command]
+pub fn session_courses(state: State<AppState>, id: String) -> R<Vec<Course>> {
+    state.atlas.session_courses(&id)
+}
+#[tauri::command]
+pub fn session_link_course(state: State<AppState>, id: String, page_id: String) -> R<()> {
+    state.atlas.link_session_course(&id, &page_id)
+}
+#[tauri::command]
+pub fn proposals_list(state: State<AppState>, subject_id: String) -> R<Vec<Proposal>> {
+    state.atlas.list_proposals(&subject_id)
+}
+#[tauri::command]
+pub fn proposal_add(state: State<AppState>, subject_id: String, text: String) -> R<Proposal> {
+    state.atlas.add_proposal(&subject_id, &text, &ME)
+}
+#[tauri::command]
+pub fn proposal_update(state: State<AppState>, id: String, status: Option<String>) -> R<()> {
+    state.atlas.update_proposal(&id, status, None, None, &ME)
+}
+#[tauri::command]
+pub fn proposal_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_proposal(&id)
+}
+#[tauri::command]
+pub fn errors_list(
+    state: State<AppState>,
+    subject_id: String,
+    include_resolved: Option<bool>,
+) -> R<Vec<ErrorEntry>> {
+    state
+        .atlas
+        .list_errors(&subject_id, include_resolved.unwrap_or(false))
+}
+#[tauri::command]
+pub fn error_add(
+    state: State<AppState>,
+    subject_id: String,
+    notion: String,
+    wrong: String,
+    correct: String,
+    explanation: Option<String>,
+) -> R<ErrorEntry> {
+    state.atlas.add_error(
+        &subject_id,
+        &notion,
+        &wrong,
+        &correct,
+        explanation,
+        None,
+        &ME,
+    )
+}
+#[tauri::command]
+pub fn error_resolve(state: State<AppState>, id: String, resolved: bool) -> R<()> {
+    state.atlas.resolve_error(&id, resolved)
+}
+#[tauri::command]
+pub fn notepad_list(
+    state: State<AppState>,
+    subject_id: String,
+    include_done: Option<bool>,
+) -> R<Vec<NoteItem>> {
+    state
+        .atlas
+        .list_notepad(&subject_id, include_done.unwrap_or(false))
+}
+#[tauri::command]
+pub fn notepad_add(
+    state: State<AppState>,
+    subject_id: String,
+    text: String,
+    kind: Option<String>,
+) -> R<NoteItem> {
+    state.atlas.add_note(&subject_id, &text, kind, &ME)
+}
+#[tauri::command]
+pub fn notepad_update(
+    state: State<AppState>,
+    id: String,
+    text: Option<String>,
+    done: Option<bool>,
+) -> R<()> {
+    state.atlas.update_note(&id, text, done)
+}
+#[tauri::command]
+pub fn notepad_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_note(&id)
+}
+#[tauri::command]
+pub fn review_notions(state: State<AppState>, subject_id: String) -> R<Vec<ReviewNotion>> {
+    state.atlas.list_review_notions(&subject_id)
+}
+#[tauri::command]
+pub fn review_notion_add(state: State<AppState>, subject_id: String, notion: String) -> R<()> {
+    state.atlas.add_review_notion(&subject_id, &notion)
+}
+#[tauri::command]
+pub fn review_notion_done(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.review_notion_done(&id)
+}
+#[tauri::command]
+pub fn assessments_list(state: State<AppState>, subject_id: String) -> R<Vec<Assessment>> {
+    state.atlas.list_assessments(&subject_id)
+}
+#[tauri::command]
+pub fn assessment_add(
+    state: State<AppState>,
+    subject_id: String,
+    skill: String,
+    level: String,
+    justification: String,
+    date: Option<String>,
+) -> R<Assessment> {
+    state
+        .atlas
+        .add_assessment(&subject_id, &skill, &level, &justification, date, None, &ME)
+}
+#[tauri::command]
+pub fn learning_context(state: State<AppState>, subject_id: String) -> R<LearningContext> {
+    state.atlas.learning_context(&subject_id)
+}
+#[tauri::command]
+pub fn charter_get(state: State<AppState>) -> R<String> {
+    state.atlas.charter()
+}
+#[tauri::command]
+pub fn decks_list(state: State<AppState>, subject_id: Option<String>) -> R<Vec<Deck>> {
+    state.atlas.list_decks(subject_id.as_deref())
+}
+#[tauri::command]
+pub fn deck_create(state: State<AppState>, name: String, subject_id: Option<String>) -> R<Deck> {
+    state.atlas.create_deck(&name, subject_id, None)
+}
+#[tauri::command]
+pub fn deck_rename(state: State<AppState>, id: String, name: String) -> R<()> {
+    state.atlas.rename_deck(&id, &name)
+}
+#[tauri::command]
+pub fn deck_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_deck(&id)
+}
+#[tauri::command]
+pub fn deck_for_page(state: State<AppState>, page_id: String) -> R<Option<Deck>> {
+    state.atlas.deck_for_page(&page_id)
+}
+#[tauri::command]
+pub fn deck_sync(
+    state: State<AppState>,
+    page_id: String,
+    subject_id: Option<String>,
+) -> R<SyncReport> {
+    state.atlas.sync_deck_from_page(&page_id, subject_id)
+}
+#[tauri::command]
+pub fn cards_of_deck(state: State<AppState>, deck_id: String) -> R<Vec<Card>> {
+    state.atlas.deck_cards(&deck_id)
+}
+#[tauri::command]
+pub fn card_add(
+    state: State<AppState>,
+    deck_id: String,
+    front: String,
+    back: String,
+    example: Option<String>,
+) -> R<Card> {
+    state
+        .atlas
+        .add_flashcard(&deck_id, &front, &back, example, &ME)
+}
+#[tauri::command]
+pub fn card_edit(
+    state: State<AppState>,
+    id: String,
+    front: String,
+    back: String,
+    example: Option<String>,
+) -> R<()> {
+    state.atlas.edit_flashcard(&id, &front, &back, example)
+}
+#[tauri::command]
+pub fn card_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_flashcard(&id)
+}
+#[tauri::command]
+pub fn cards_due(
+    state: State<AppState>,
+    deck_id: Option<String>,
+    limit: Option<u32>,
+) -> R<Vec<Card>> {
+    state
+        .atlas
+        .due_cards(deck_id.as_deref(), limit.unwrap_or(50))
+}
+#[tauri::command]
+pub fn cards_due_count(state: State<AppState>) -> R<i64> {
+    state.atlas.due_count()
+}
+#[tauri::command]
+pub fn card_review(state: State<AppState>, id: String, knew: bool) -> R<Card> {
+    state.atlas.review_card(&id, knew)
+}
+#[tauri::command]
+pub fn books_list(state: State<AppState>) -> R<Vec<Book>> {
+    state.atlas.list_books()
+}
+#[tauri::command]
+pub fn book_get(state: State<AppState>, id: String) -> R<Book> {
+    state.atlas.get_book(&id)
+}
+#[tauri::command]
+pub fn book_create(
+    state: State<AppState>,
+    subject_id: Option<String>,
+    input: BookInput,
+) -> R<Book> {
+    state.atlas.create_book(subject_id, input)
+}
+#[tauri::command]
+pub fn book_update(state: State<AppState>, id: String, input: BookInput) -> R<Book> {
+    state.atlas.update_book(&id, input)
+}
+#[tauri::command]
+pub fn book_delete(state: State<AppState>, id: String) -> R<()> {
+    state.atlas.delete_book(&id)
+}
+#[tauri::command]
+pub fn chapters_list(state: State<AppState>, book_id: String) -> R<Vec<Chapter>> {
+    state.atlas.list_chapters(&book_id)
+}
+#[tauri::command]
+pub fn chapter_create(state: State<AppState>, book_id: String, title: String) -> R<Chapter> {
+    state
+        .atlas
+        .create_chapter(&book_id, &title, None, None, &ME)
+}
+#[tauri::command]
+pub fn chapter_for_page(state: State<AppState>, page_id: String) -> R<Option<Chapter>> {
+    state.atlas.chapter_for_page(&page_id)
+}
+#[tauri::command]
+pub fn chapter_status(state: State<AppState>, page_id: String, status: String) -> R<()> {
+    state.atlas.set_chapter_status(&page_id, &status)
 }

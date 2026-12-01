@@ -233,6 +233,182 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX idx_themes_cat ON themes(category_id, deleted_at);
     "#,
+    // v4 : apprentissages et anglais.
+    r#"
+    -- Matières (Anglais, et toute autre ajoutée librement).
+    CREATE TABLE subjects (
+        id          TEXT PRIMARY KEY,
+        name        TEXT NOT NULL,
+        icon        TEXT,
+        is_language INTEGER NOT NULL DEFAULT 0,
+        sort_key    REAL NOT NULL DEFAULT 0,
+        archived_at TEXT,
+        created_at  TEXT NOT NULL
+    );
+    -- Cours, fiches, chapitres : des pages de l'espace « cours » + leurs propriétés.
+    -- kind : dossier | cours | fiche | vocabulaire | exercice
+    -- status : a_apprendre | en_cours | a_revoir | acquis
+    CREATE TABLE course_meta (
+        page_id     TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+        subject_id  TEXT NOT NULL REFERENCES subjects(id),
+        kind        TEXT NOT NULL DEFAULT 'cours',
+        status      TEXT NOT NULL DEFAULT 'a_apprendre',
+        last_review TEXT,
+        sort_key    REAL NOT NULL DEFAULT 0
+    );
+    CREATE INDEX idx_course_subject ON course_meta(subject_id);
+
+    -- Séances : prévues (file du programme, ordonnée par queue_pos) ou faites
+    -- (compte rendu complet). Une date n'est jamais une échéance.
+    CREATE TABLE sessions (
+        id              TEXT PRIMARY KEY,
+        subject_id      TEXT NOT NULL REFERENCES subjects(id),
+        title           TEXT NOT NULL,
+        kind            TEXT NOT NULL DEFAULT 'apprentissage',
+        status          TEXT NOT NULL DEFAULT 'prevue',
+        queue_pos       REAL,
+        date            TEXT,
+        duration_min    INTEGER,
+        objective       TEXT,
+        content         TEXT,
+        notions         TEXT,
+        exercises       TEXT,
+        answers         TEXT,
+        errors          TEXT,
+        corrections     TEXT,
+        strengths       TEXT,
+        difficulties    TEXT,
+        appreciation    TEXT,
+        grade           TEXT,
+        understanding   TEXT,
+        to_review       TEXT,
+        recommendations TEXT,
+        pronunciation   TEXT,
+        created_by      TEXT NOT NULL DEFAULT 'user',
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL,
+        done_at         TEXT,
+        deleted_at      TEXT
+    );
+    CREATE INDEX idx_sessions_subject ON sessions(subject_id, status, deleted_at);
+    CREATE TABLE session_courses (
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        page_id    TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        PRIMARY KEY (session_id, page_id)
+    );
+
+    -- Mes propositions pour le programme, et ce que l'IA en a fait.
+    CREATE TABLE proposals (
+        id         TEXT PRIMARY KEY,
+        subject_id TEXT NOT NULL REFERENCES subjects(id),
+        text       TEXT NOT NULL,
+        status     TEXT NOT NULL DEFAULT 'en_attente',
+        response   TEXT,
+        session_id TEXT REFERENCES sessions(id),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    -- Journal d'erreurs, regroupées par notion.
+    CREATE TABLE error_log (
+        id         TEXT PRIMARY KEY,
+        subject_id TEXT NOT NULL REFERENCES subjects(id),
+        notion     TEXT NOT NULL,
+        wrong      TEXT NOT NULL,
+        correct    TEXT NOT NULL,
+        explanation TEXT,
+        count      INTEGER NOT NULL DEFAULT 1,
+        last_seen  TEXT NOT NULL,
+        session_id TEXT REFERENCES sessions(id),
+        resolved_at TEXT,
+        created_at TEXT NOT NULL
+    );
+    -- Bloc-notes : mots, questions, phrases difficiles… à voir en séance.
+    CREATE TABLE notepad (
+        id         TEXT PRIMARY KEY,
+        subject_id TEXT NOT NULL REFERENCES subjects(id),
+        kind       TEXT,
+        text       TEXT NOT NULL,
+        done_at    TEXT,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+    -- Notions à revoir (chips du tableau de bord).
+    CREATE TABLE review_notions (
+        id         TEXT PRIMARY KEY,
+        subject_id TEXT NOT NULL REFERENCES subjects(id),
+        notion     TEXT NOT NULL,
+        done_at    TEXT,
+        created_at TEXT NOT NULL
+    );
+    -- Évaluations du niveau, datées et argumentées, jamais effacées.
+    CREATE TABLE assessments (
+        id            TEXT PRIMARY KEY,
+        subject_id    TEXT NOT NULL REFERENCES subjects(id),
+        skill         TEXT NOT NULL,
+        level         TEXT NOT NULL,
+        justification TEXT NOT NULL,
+        assessed_by   TEXT NOT NULL,
+        date          TEXT NOT NULL,
+        session_id    TEXT REFERENCES sessions(id),
+        created_at    TEXT NOT NULL
+    );
+
+    -- Flashcards : paquets (souvent liés à un cours ou un chapitre) et cartes,
+    -- avec leur état de révision espacée.
+    CREATE TABLE decks (
+        id             TEXT PRIMARY KEY,
+        subject_id     TEXT REFERENCES subjects(id),
+        name           TEXT NOT NULL,
+        source_page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,
+        created_at     TEXT NOT NULL,
+        deleted_at     TEXT
+    );
+    CREATE TABLE cards (
+        id          TEXT PRIMARY KEY,
+        deck_id     TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+        front       TEXT NOT NULL,
+        back        TEXT NOT NULL,
+        example     TEXT,
+        origin      TEXT NOT NULL DEFAULT 'manual',
+        ease        REAL NOT NULL DEFAULT 2.5,
+        interval    INTEGER NOT NULL DEFAULT 0,
+        reps        INTEGER NOT NULL DEFAULT 0,
+        lapses      INTEGER NOT NULL DEFAULT 0,
+        due         TEXT,
+        last_review TEXT,
+        created_by  TEXT NOT NULL DEFAULT 'user',
+        created_at  TEXT NOT NULL,
+        deleted_at  TEXT
+    );
+    CREATE INDEX idx_cards_deck ON cards(deck_id, deleted_at);
+    CREATE INDEX idx_cards_due ON cards(due);
+
+    -- Lectures : livres et chapitres (le chapitre est une page de l'espace « lecture »).
+    CREATE TABLE books (
+        id           TEXT PRIMARY KEY,
+        subject_id   TEXT REFERENCES subjects(id),
+        title        TEXT NOT NULL,
+        author       TEXT,
+        level        TEXT,
+        genre        TEXT,
+        cover_media  TEXT,
+        status       TEXT NOT NULL DEFAULT 'a_lire',
+        chapters_total INTEGER,
+        objective    TEXT,
+        appreciation TEXT,
+        created_at   TEXT NOT NULL,
+        updated_at   TEXT NOT NULL,
+        deleted_at   TEXT
+    );
+    CREATE TABLE chapters (
+        page_id     TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+        book_id     TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        number      INTEGER NOT NULL,
+        status      TEXT NOT NULL DEFAULT 'a_lire',
+        finished_at TEXT
+    );
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

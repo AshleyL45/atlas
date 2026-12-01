@@ -126,7 +126,8 @@ fn validate(input: &EventInput) -> Result<()> {
     Ok(())
 }
 
-const COLS: &str = r#"id, title, start, "end", all_day, kind, location, notes, reminder_minutes, recurrence"#;
+const COLS: &str =
+    r#"id, title, start, "end", all_day, kind, location, notes, reminder_minutes, recurrence"#;
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Event> {
     let rec: Option<String> = r.get(9)?;
@@ -154,8 +155,14 @@ fn rec_str(r: Option<Recurrence>) -> Option<String> {
 
 /// Occurrences d'un événement qui touchent la période [from, to].
 fn occurrences(ev: &Event, from: NaiveDateTime, to: NaiveDateTime) -> Vec<Occurrence> {
-    let Ok(start) = parse_when(&ev.start) else { return vec![] };
-    let length = ev.end.as_deref().and_then(|e| parse_when(e).ok()).map(|e| e - start);
+    let Ok(start) = parse_when(&ev.start) else {
+        return vec![];
+    };
+    let length = ev
+        .end
+        .as_deref()
+        .and_then(|e| parse_when(e).ok())
+        .map(|e| e - start);
     let make = |s: NaiveDateTime| Occurrence {
         event: ev.clone(),
         start: fmt_when(s, ev.all_day),
@@ -208,8 +215,20 @@ impl Atlas {
                 ts
             ],
         )?;
-        let ev = conn.query_row(&format!("SELECT {COLS} FROM events WHERE id = ?1"), [&id], row)?;
-        log(&conn, actor, "event", &id, "create", None, Some(&serde_json::to_value(&ev)?))?;
+        let ev = conn.query_row(
+            &format!("SELECT {COLS} FROM events WHERE id = ?1"),
+            [&id],
+            row,
+        )?;
+        log(
+            &conn,
+            actor,
+            "event",
+            &id,
+            "create",
+            None,
+            Some(&serde_json::to_value(&ev)?),
+        )?;
         Ok(ev)
     }
 
@@ -217,7 +236,11 @@ impl Atlas {
         validate(&input)?;
         let conn = self.conn();
         let before = conn
-            .query_row(&format!("SELECT {COLS} FROM events WHERE id = ?1 AND deleted_at IS NULL"), [id], row)
+            .query_row(
+                &format!("SELECT {COLS} FROM events WHERE id = ?1 AND deleted_at IS NULL"),
+                [id],
+                row,
+            )
             .optional()?
             .ok_or_else(|| Error::NotFound(format!("événement {id}")))?;
         conn.execute(
@@ -237,14 +260,29 @@ impl Atlas {
                 now()
             ],
         )?;
-        let after = conn.query_row(&format!("SELECT {COLS} FROM events WHERE id = ?1"), [id], row)?;
-        log(&conn, actor, "event", id, "update", Some(&serde_json::to_value(&before)?), Some(&serde_json::to_value(&after)?))?;
+        let after = conn.query_row(
+            &format!("SELECT {COLS} FROM events WHERE id = ?1"),
+            [id],
+            row,
+        )?;
+        log(
+            &conn,
+            actor,
+            "event",
+            id,
+            "update",
+            Some(&serde_json::to_value(&before)?),
+            Some(&serde_json::to_value(&after)?),
+        )?;
         Ok(after)
     }
 
     pub fn delete_event(&self, id: &str, actor: &Actor) -> Result<()> {
         let conn = self.conn();
-        let n = conn.execute("UPDATE events SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL", params![id, now()])?;
+        let n = conn.execute(
+            "UPDATE events SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now()],
+        )?;
         if n == 0 {
             return Err(Error::NotFound(format!("événement {id}")));
         }
@@ -254,7 +292,10 @@ impl Atlas {
     /// Occurrences entre deux dates incluses (« AAAA-MM-JJ »), triées.
     pub fn events_between(&self, from: &str, to: &str) -> Result<Vec<Occurrence>> {
         let from_dt = parse_when(from)?;
-        let to_dt = parse_when(to)?.date().and_hms_opt(23, 59, 59).unwrap_or(parse_when(to)?);
+        let to_dt = parse_when(to)?
+            .date()
+            .and_hms_opt(23, 59, 59)
+            .unwrap_or(parse_when(to)?);
         let events: Vec<Event> = {
             let conn = self.conn();
             let mut stmt = conn.prepare(&format!(
@@ -263,19 +304,33 @@ impl Atlas {
             let rows = stmt.query_map(params![from, format!("{to}T23:59")], row)?;
             rows.collect::<rusqlite::Result<_>>()?
         };
-        let mut out: Vec<Occurrence> = events.iter().flat_map(|e| occurrences(e, from_dt, to_dt)).collect();
+        let mut out: Vec<Occurrence> = events
+            .iter()
+            .flat_map(|e| occurrences(e, from_dt, to_dt))
+            .collect();
         // Par jour, les journées entières d'abord, puis par heure.
         out.sort_by(|a, b| {
-            a.start.get(..10).cmp(&b.start.get(..10)).then((a.start.len() > 10).cmp(&(b.start.len() > 10))).then(a.start.cmp(&b.start))
+            a.start
+                .get(..10)
+                .cmp(&b.start.get(..10))
+                .then((a.start.len() > 10).cmp(&(b.start.len() > 10)))
+                .then(a.start.cmp(&b.start))
         });
         Ok(out)
     }
 
     /// Prochains événements à partir de maintenant.
-    pub fn upcoming_events(&self, now_local: NaiveDateTime, limit: usize) -> Result<Vec<Occurrence>> {
+    pub fn upcoming_events(
+        &self,
+        now_local: NaiveDateTime,
+        limit: usize,
+    ) -> Result<Vec<Occurrence>> {
         let from = now_local.date();
         let to = from + Duration::days(60);
-        let all = self.events_between(&from.format("%Y-%m-%d").to_string(), &to.format("%Y-%m-%d").to_string())?;
+        let all = self.events_between(
+            &from.format("%Y-%m-%d").to_string(),
+            &to.format("%Y-%m-%d").to_string(),
+        )?;
         Ok(all
             .into_iter()
             .filter(|o| {
@@ -308,13 +363,20 @@ impl Atlas {
             let window_from = now_local - Duration::days(1) - Duration::hours(6);
             let window_to = now_local + lead + Duration::days(1);
             for occ in occurrences(&ev, window_from, window_to) {
-                let Ok(mut start) = parse_when(&occ.start) else { continue };
+                let Ok(mut start) = parse_when(&occ.start) else {
+                    continue;
+                };
                 if ev.all_day {
                     start = start.date().and_hms_opt(9, 0, 0).unwrap_or(start);
                 }
                 let fire_at = start - lead;
                 let stale = now_local - fire_at > Duration::hours(6);
-                if fire_at <= now_local && !stale && notified_for.as_deref().map_or(true, |n| n < occ.start.as_str()) {
+                if fire_at <= now_local
+                    && !stale
+                    && notified_for
+                        .as_deref()
+                        .map_or(true, |n| n < occ.start.as_str())
+                {
                     due.push(DueReminder {
                         event_id: ev.id.clone(),
                         title: ev.title.clone(),
@@ -322,7 +384,10 @@ impl Atlas {
                         all_day: ev.all_day,
                         location: ev.location.clone(),
                     });
-                    self.conn().execute("UPDATE events SET notified_for = ?2 WHERE id = ?1", params![ev.id, occ.start])?;
+                    self.conn().execute(
+                        "UPDATE events SET notified_for = ?2 WHERE id = ?1",
+                        params![ev.id, occ.start],
+                    )?;
                     break;
                 }
             }
@@ -333,7 +398,9 @@ impl Atlas {
 
 /// Jour de la semaine en français (pour les rappels).
 pub fn weekday_fr(d: NaiveDate) -> &'static str {
-    ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d.weekday().num_days_from_monday() as usize]
+    [
+        "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche",
+    ][d.weekday().num_days_from_monday() as usize]
 }
 
 #[cfg(test)]
@@ -367,7 +434,8 @@ mod tests {
     #[test]
     fn range_and_recurrence() {
         let (_d, a) = atlas();
-        a.create_event(input("Médecin", "2026-12-01T14:30"), &Actor::User).unwrap();
+        a.create_event(input("Médecin", "2026-12-01T14:30"), &Actor::User)
+            .unwrap();
         let mut weekly = input("Anglais", "2026-12-03T18:00");
         weekly.kind = "seance".into();
         weekly.recurrence = Some(Recurrence::Weekly);
@@ -377,19 +445,31 @@ mod tests {
         a.create_event(monthly, &Actor::User).unwrap();
 
         let dec = a.events_between("2026-12-01", "2026-12-31").unwrap();
-        let titles: Vec<_> = dec.iter().map(|o| (o.event.title.as_str(), o.start.as_str())).collect();
+        let titles: Vec<_> = dec
+            .iter()
+            .map(|o| (o.event.title.as_str(), o.start.as_str()))
+            .collect();
         assert!(titles.contains(&("Médecin", "2026-12-01T14:30")));
         assert_eq!(titles.iter().filter(|t| t.0 == "Anglais").count(), 5); // 3, 10, 17, 24, 31
         assert!(titles.contains(&("Loyer", "2026-12-31")));
         let feb = a.events_between("2026-02-01", "2026-02-28").unwrap();
-        assert!(feb.iter().any(|o| o.start == "2026-02-28"), "31 → dernier jour de février");
-        assert!(a.events_between("2026-11-01", "2026-11-30").unwrap().iter().all(|o| o.event.title != "Anglais"));
+        assert!(
+            feb.iter().any(|o| o.start == "2026-02-28"),
+            "31 → dernier jour de février"
+        );
+        assert!(a
+            .events_between("2026-11-01", "2026-11-30")
+            .unwrap()
+            .iter()
+            .all(|o| o.event.title != "Anglais"));
     }
 
     #[test]
     fn validation() {
         let (_d, a) = atlas();
-        assert!(a.create_event(input(" ", "2026-12-01"), &Actor::User).is_err());
+        assert!(a
+            .create_event(input(" ", "2026-12-01"), &Actor::User)
+            .is_err());
         assert!(a.create_event(input("x", "demain"), &Actor::User).is_err());
         let mut bad = input("x", "2026-12-02T10:00");
         bad.end = Some("2026-12-02T09:00".into());
@@ -402,33 +482,62 @@ mod tests {
         let mut e = input("Médecin", "2026-12-01T14:30");
         e.reminder_minutes = Some(30);
         a.create_event(e, &Actor::User).unwrap();
-        assert!(a.take_due_reminders(dt("2026-12-01T13:59")).unwrap().is_empty());
-        assert_eq!(a.take_due_reminders(dt("2026-12-01T14:00")).unwrap().len(), 1);
-        assert!(a.take_due_reminders(dt("2026-12-01T14:05")).unwrap().is_empty());
+        assert!(a
+            .take_due_reminders(dt("2026-12-01T13:59"))
+            .unwrap()
+            .is_empty());
+        assert_eq!(
+            a.take_due_reminders(dt("2026-12-01T14:00")).unwrap().len(),
+            1
+        );
+        assert!(a
+            .take_due_reminders(dt("2026-12-01T14:05"))
+            .unwrap()
+            .is_empty());
 
         let mut w = input("Anglais", "2026-12-03T18:00");
         w.reminder_minutes = Some(0);
         w.recurrence = Some(Recurrence::Weekly);
         a.create_event(w, &Actor::User).unwrap();
-        assert_eq!(a.take_due_reminders(dt("2026-12-03T18:00")).unwrap().len(), 1);
-        assert_eq!(a.take_due_reminders(dt("2026-12-10T18:01")).unwrap().len(), 1);
+        assert_eq!(
+            a.take_due_reminders(dt("2026-12-03T18:00")).unwrap().len(),
+            1
+        );
+        assert_eq!(
+            a.take_due_reminders(dt("2026-12-10T18:01")).unwrap().len(),
+            1
+        );
         // Ordinateur éteint pendant des jours : pas de rappel périmé.
-        assert!(a.take_due_reminders(dt("2026-12-20T09:00")).unwrap().is_empty());
+        assert!(a
+            .take_due_reminders(dt("2026-12-20T09:00"))
+            .unwrap()
+            .is_empty());
 
         // Journée entière : rappel à 9 h le jour même.
         let mut b = input("Anniversaire", "2026-12-12");
         b.reminder_minutes = Some(0);
         a.create_event(b, &Actor::User).unwrap();
-        assert!(a.take_due_reminders(dt("2026-12-12T08:59")).unwrap().iter().all(|r| r.title != "Anniversaire"));
-        assert!(a.take_due_reminders(dt("2026-12-12T09:00")).unwrap().iter().any(|r| r.title == "Anniversaire"));
+        assert!(a
+            .take_due_reminders(dt("2026-12-12T08:59"))
+            .unwrap()
+            .iter()
+            .all(|r| r.title != "Anniversaire"));
+        assert!(a
+            .take_due_reminders(dt("2026-12-12T09:00"))
+            .unwrap()
+            .iter()
+            .any(|r| r.title == "Anniversaire"));
     }
 
     #[test]
     fn upcoming() {
         let (_d, a) = atlas();
-        a.create_event(input("Passé", "2026-12-01T08:00"), &Actor::User).unwrap();
-        a.create_event(input("Plus tard", "2026-12-01T20:00"), &Actor::User).unwrap();
-        a.create_event(input("Toute la journée", "2026-12-01"), &Actor::User).unwrap();
+        a.create_event(input("Passé", "2026-12-01T08:00"), &Actor::User)
+            .unwrap();
+        a.create_event(input("Plus tard", "2026-12-01T20:00"), &Actor::User)
+            .unwrap();
+        a.create_event(input("Toute la journée", "2026-12-01"), &Actor::User)
+            .unwrap();
         let up = a.upcoming_events(dt("2026-12-01T12:00"), 5).unwrap();
         let t: Vec<_> = up.iter().map(|o| o.event.title.as_str()).collect();
         assert_eq!(t, vec!["Toute la journée", "Plus tard"]);

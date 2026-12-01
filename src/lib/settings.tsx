@@ -11,6 +11,9 @@ export interface Settings {
   closeToTray: boolean;
   showStats: boolean;
   remindersEnabled: boolean;
+  reviewReminder: boolean;
+  reviewReminderTime: string;
+  newCardsPerDay: number;
 }
 
 const DEFAULTS: Settings = {
@@ -20,6 +23,9 @@ const DEFAULTS: Settings = {
   closeToTray: true,
   showStats: true,
   remindersEnabled: true,
+  reviewReminder: false,
+  reviewReminderTime: "18:00",
+  newCardsPerDay: 15,
 };
 
 interface Ctx {

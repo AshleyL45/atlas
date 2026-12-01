@@ -4,6 +4,7 @@ import { ChevronRight, Copy, History, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CardCover, CardHeader, LinksPanel } from "../components/culture/CardHeader";
+import { ChapterHeader, CourseHeader } from "../components/learning/PageHeaders";
 import { useToast } from "../components/Toast";
 import { forgetTitle } from "../editor/PageLink";
 import { culture } from "../lib/api";
@@ -159,7 +160,13 @@ export function PageView() {
             }
           }}
         />
-        {page.space === "culture" ? (
+        {page.space === "cours" || page.space === "lecture" ? (
+          <>
+            <div className="muted small" style={{ marginBottom: 14 }}>Modifiée {relativeDate(updatedAt)} · créée le {dateTime(page.createdAt)}</div>
+            {page.space === "cours" ? <CourseHeader pageId={id} flush={flush} /> : <ChapterHeader pageId={id} flush={flush} />}
+            <div style={{ borderBottom: "1px solid var(--border)", margin: "6px 0 26px" }} />
+          </>
+        ) : page.space === "culture" ? (
           <>
             <div className="muted small" style={{ marginBottom: 14 }}>Modifiée {relativeDate(updatedAt)} · créée le {dateTime(page.createdAt)}</div>
             <CardHeader pageId={id} />

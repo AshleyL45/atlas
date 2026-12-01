@@ -104,6 +104,22 @@ export function SettingsPage() {
           <Toggle checked={settings.remindersEnabled} onChange={(v) => update("remindersEnabled", v)} label="Rappels des rendez-vous" />
         </div>
         <div className="setting-row">
+          <div><div className="label">Petit rappel de révision</div><div className="hint">Une notification par jour, seulement s’il y a des flashcards à revoir. Jamais d’insistance.</div></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {settings.reviewReminder && (
+              <input type="time" className="input" style={{ width: 110, height: 32 }} value={settings.reviewReminderTime}
+                onChange={(e) => e.target.value && update("reviewReminderTime", e.target.value)} aria-label="Heure du rappel" />
+            )}
+            <Toggle checked={settings.reviewReminder} onChange={(v) => update("reviewReminder", v)} label="Rappel de révision" />
+          </div>
+        </div>
+        <div className="setting-row">
+          <div><div className="label">Nouvelles flashcards par jour</div><div className="hint">Les mots nouveaux arrivent par petites doses. Les cartes déjà vues reviennent toujours à leur date.</div></div>
+          <select className="select" style={{ width: 90 }} value={settings.newCardsPerDay} onChange={(e) => update("newCardsPerDay", Number(e.target.value))} aria-label="Nouvelles cartes par jour">
+            {[5, 10, 15, 20, 30, 50].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </div>
+        <div className="setting-row">
           <div><div className="label">Statistiques de Mon quotidien</div><div className="hint">Purement informatives. Masquez-les si elles vous pèsent.</div></div>
           <Toggle checked={settings.showStats} onChange={(v) => update("showStats", v)} label="Afficher les statistiques" />
         </div>

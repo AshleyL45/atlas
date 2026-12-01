@@ -58,12 +58,23 @@ fn reminder_body(r: &atlas_core::agenda::DueReminder, today: chrono::NaiveDate) 
         Some(d) => {
             let w = atlas_core::agenda::weekday_fr(d);
             let mut c = w.chars();
-            let cap: String = c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default();
+            let cap: String = c
+                .next()
+                .map(|f| f.to_uppercase().collect::<String>() + c.as_str())
+                .unwrap_or_default();
             format!("{cap} {}", atlas_core::daily::french_date(d))
         }
         None => String::new(),
     };
-    let mut body = if r.all_day { day_txt } else { format!("{day_txt} à {}", when.map(|w| w.format("%H:%M").to_string()).unwrap_or_default()) };
+    let mut body = if r.all_day {
+        day_txt
+    } else {
+        format!(
+            "{day_txt} à {}",
+            when.map(|w| w.format("%H:%M").to_string())
+                .unwrap_or_default()
+        )
+    };
     if let Some(l) = r.location.as_deref().filter(|l| !l.trim().is_empty()) {
         body.push_str(" · ");
         body.push_str(l);
@@ -71,15 +82,61 @@ fn reminder_body(r: &atlas_core::agenda::DueReminder, today: chrono::NaiveDate) 
     body
 }
 
+/// Rappel quotidien de révision (facultatif) : une notification par jour, à
+/// l'heure choisie, seulement s'il y a des cartes à revoir.
+fn review_reminder(app: &AppHandle, atlas: &Atlas) {
+    if !setting_bool(app, "reviewReminder", false) {
+        return;
+    }
+    let now = chrono::Local::now();
+    let time = atlas
+        .setting("reviewReminderTime")
+        .ok()
+        .flatten()
+        .and_then(|v| v.as_str().map(String::from))
+        .unwrap_or_else(|| "18:00".into());
+    let today = now.format("%Y-%m-%d").to_string();
+    let last = atlas
+        .setting("reviewReminderLast")
+        .ok()
+        .flatten()
+        .and_then(|v| v.as_str().map(String::from));
+    if now.format("%H:%M").to_string() < time || last.as_deref() == Some(today.as_str()) {
+        return;
+    }
+    let _ = atlas.set_setting("reviewReminderLast", &serde_json::Value::String(today));
+    if let Ok(n) = atlas.due_count() {
+        if n > 0 {
+            let body = if n == 1 {
+                "1 carte vous attend, quand vous voulez.".to_string()
+            } else {
+                format!("{n} cartes vous attendent, quand vous voulez.")
+            };
+            let _ = app
+                .notification()
+                .builder()
+                .title("Petite révision ?")
+                .body(body)
+                .show();
+        }
+    }
+}
+
 /// Vérifie les rappels toutes les 30 secondes, tant qu'Atlas tourne
 /// (y compris réduit près de l'horloge).
 fn start_reminder_loop(app: AppHandle, atlas: Arc<Atlas>) {
     std::thread::spawn(move || loop {
+        review_reminder(&app, &atlas);
         if setting_bool(&app, "remindersEnabled", true) {
             let now = chrono::Local::now().naive_local();
             if let Ok(due) = atlas.take_due_reminders(now) {
                 for r in due {
-                    let _ = app.notification().builder().title(&r.title).body(reminder_body(&r, now.date())).show();
+                    let _ = app
+                        .notification()
+                        .builder()
+                        .title(&r.title)
+                        .body(reminder_body(&r, now.date()))
+                        .show();
                 }
             }
         }
@@ -95,7 +152,9 @@ fn close_to_tray(app: &AppHandle) -> bool {
 pub fn run() {
     tauri::Builder::default()
         // Une seule instance : relancer Atlas ramène simplement la fenêtre.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![MINIMIZED_FLAG]),
@@ -105,10 +164,19 @@ pub fn run() {
         // Images et pièces jointes : atlas://localhost/media/<fichier>
         // (http://atlas.localhost/media/<fichier> sous Windows).
         .register_uri_scheme_protocol("atlas", |ctx, request| {
-            let not_found = || Response::builder().status(StatusCode::NOT_FOUND).body(Vec::new()).unwrap();
-            let Some(state) = ctx.app_handle().try_state::<AppState>() else { return not_found() };
+            let not_found = || {
+                Response::builder()
+                    .status(StatusCode::NOT_FOUND)
+                    .body(Vec::new())
+                    .unwrap()
+            };
+            let Some(state) = ctx.app_handle().try_state::<AppState>() else {
+                return not_found();
+            };
             let path = request.uri().path();
-            let Some(file) = path.strip_prefix("/media/") else { return not_found() };
+            let Some(file) = path.strip_prefix("/media/") else {
+                return not_found();
+            };
             match state.atlas.media_path(file) {
                 Some((p, mime)) => match std::fs::read(p) {
                     Ok(bytes) => Response::builder()
@@ -125,11 +193,15 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let atlas = Arc::new(Atlas::open(data_dir(&handle))?);
-            app.manage(AppState { atlas: atlas.clone() });
+            app.manage(AppState {
+                atlas: atlas.clone(),
+            });
             let _ = atlas.seed_default_habits();
             let _ = atlas.seed_culture_defaults();
             let _ = atlas.seed_template_card();
             let _ = atlas.seed_theme_bank();
+            let _ = atlas.seed_subjects();
+            let _ = atlas.seed_english_from_notion();
             start_reminder_loop(handle.clone(), atlas.clone());
 
             // Capture rapide depuis n'importe où : Ctrl+Alt+N.
@@ -154,7 +226,8 @@ pub fn run() {
             // Icône dans la zone de notification.
             let open = MenuItem::with_id(app, "open", "Ouvrir Atlas", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
+            let menu =
+                Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
             let mut tray = TrayIconBuilder::with_id("atlas")
                 .tooltip("Atlas")
                 .menu(&menu)
@@ -165,7 +238,12 @@ pub fn run() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
                         show_main(tray.app_handle());
                     }
                 });
@@ -257,6 +335,62 @@ pub fn run() {
             commands::themes_search,
             commands::page_duplicate,
             commands::theme_category_delete_all,
+            commands::subjects_list,
+            commands::subject_english,
+            commands::subject_create,
+            commands::subject_update,
+            commands::courses_list,
+            commands::course_get,
+            commands::course_create,
+            commands::course_update,
+            commands::sessions_list,
+            commands::session_get,
+            commands::session_create,
+            commands::session_update,
+            commands::session_delete,
+            commands::sessions_reorder,
+            commands::session_courses,
+            commands::session_link_course,
+            commands::proposals_list,
+            commands::proposal_add,
+            commands::proposal_update,
+            commands::proposal_delete,
+            commands::errors_list,
+            commands::error_add,
+            commands::error_resolve,
+            commands::notepad_list,
+            commands::notepad_add,
+            commands::notepad_update,
+            commands::notepad_delete,
+            commands::review_notions,
+            commands::review_notion_add,
+            commands::review_notion_done,
+            commands::assessments_list,
+            commands::assessment_add,
+            commands::learning_context,
+            commands::charter_get,
+            commands::decks_list,
+            commands::deck_create,
+            commands::deck_rename,
+            commands::deck_delete,
+            commands::deck_for_page,
+            commands::deck_sync,
+            commands::cards_of_deck,
+            commands::card_add,
+            commands::card_edit,
+            commands::card_delete,
+            commands::cards_due,
+            commands::cards_due_count,
+            commands::card_review,
+            commands::books_list,
+            commands::book_get,
+            commands::book_create,
+            commands::book_update,
+            commands::book_delete,
+            commands::chapters_list,
+            commands::chapter_create,
+            commands::chapter_for_page,
+            commands::chapter_status,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Atlas");

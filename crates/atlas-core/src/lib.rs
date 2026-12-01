@@ -9,16 +9,19 @@
 pub mod actor;
 pub mod agenda;
 pub mod backup;
+pub mod cards;
 pub mod culture;
 pub mod daily;
 pub mod db;
 pub mod error;
 pub mod inbox;
+pub mod learning;
 pub mod media;
 pub mod pages;
+pub mod reading;
 pub mod settings;
 pub mod themes;
-mod util;
+pub(crate) mod util;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -48,7 +51,10 @@ impl Atlas {
         std::fs::create_dir_all(data_dir.join(MEDIA_DIR))?;
         std::fs::create_dir_all(data_dir.join(BACKUP_DIR))?;
         let conn = db::open(&data_dir.join(DB_FILE))?;
-        Ok(Self { data_dir, conn: Mutex::new(conn) })
+        Ok(Self {
+            data_dir,
+            conn: Mutex::new(conn),
+        })
     }
 
     pub fn data_dir(&self) -> &Path {

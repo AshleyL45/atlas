@@ -5,6 +5,15 @@ import { HashRouter, Route, Routes, useLocation, useNavigate, useParams } from "
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { CommandPalette } from "./components/CommandPalette";
 import { ComingSoon } from "./components/ComingSoon";
+import { EnglishLayout } from "./pages/english/EnglishLayout";
+import { EnglishHome } from "./pages/english/EnglishHome";
+import { SessionsPage, SessionView } from "./pages/english/SessionsPage";
+import { ProgrammePage } from "./pages/english/ProgrammePage";
+import { EnglishCourses } from "./pages/english/CoursesPage";
+import { DeckPage, FlashcardsPage, QuizPage, ReviewPage } from "./pages/english/FlashcardsPage";
+import { BookPage, ReadingsPage } from "./pages/english/ReadingsPage";
+import { LevelPage } from "./pages/english/LevelPage";
+import { LearningPage, SubjectPage } from "./pages/LearningPage";
 import { QuickCapture } from "./components/QuickCapture";
 import { Sidebar } from "./components/Sidebar";
 import { ToastProvider } from "./components/Toast";
@@ -84,9 +93,26 @@ function Shell() {
           <Route path="/pense-bete" element={<PenseBetePage />} />
           <Route path="/culture" element={<CulturePage />} />
           <Route path="/themes" element={<BanquePage />} />
+          <Route path="/anglais" element={<EnglishLayout />}>
+            <Route index element={<EnglishHome />} />
+            <Route path="seances" element={<SessionsPage />} />
+            <Route path="seances/:id" element={<SessionView />} />
+            <Route path="programme" element={<ProgrammePage />} />
+            <Route path="cours" element={<EnglishCourses />} />
+            <Route path="flashcards" element={<FlashcardsPage />} />
+            <Route path="flashcards/revision" element={<ReviewPage />} />
+            <Route path="flashcards/:deckId" element={<DeckPage />} />
+            <Route path="flashcards/:deckId/revision" element={<ReviewPage />} />
+            <Route path="flashcards/:deckId/quiz" element={<QuizPage />} />
+            <Route path="lectures" element={<ReadingsPage />} />
+            <Route path="lectures/:bookId" element={<BookPage />} />
+            <Route path="niveau" element={<LevelPage />} />
+          </Route>
+          <Route path="/apprentissages" element={<LearningPage />} />
+          <Route path="/apprentissages/:id" element={<SubjectPage />} />
           <Route path="/page/:id" element={<KeyedPageView />} />
           <Route path="/parametres" element={<SettingsPage />} />
-          {SPACES.filter((s) => s.phase > 3).map((s) => (
+          {SPACES.filter((s) => s.phase > 4).map((s) => (
             <Route key={s.path} path={s.path} element={<ComingSoon space={s} />} />
           ))}
           <Route path="*" element={<Home />} />

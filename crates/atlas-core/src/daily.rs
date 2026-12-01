@@ -27,7 +27,9 @@ impl Schedule {
     pub fn is_due(&self, date: NaiveDate) -> bool {
         match self {
             Schedule::Daily => true,
-            Schedule::Weekdays { days } => days.contains(&(date.weekday().number_from_monday() as u8)),
+            Schedule::Weekdays { days } => {
+                days.contains(&(date.weekday().number_from_monday() as u8))
+            }
             Schedule::Once { date: d } => parse_date(d).map(|x| x == date).unwrap_or(false),
         }
     }
@@ -48,6 +50,7 @@ pub struct Habit {
 #[serde(rename_all = "camelCase")]
 pub struct HabitPatch {
     pub name: Option<String>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub icon: Option<Option<String>>,
     pub schedule: Option<Schedule>,
     pub sort_key: Option<f64>,
@@ -131,7 +134,11 @@ fn row_to_habit(r: &rusqlite::Row) -> rusqlite::Result<Habit> {
 const HABIT_COLS: &str = "id, name, icon, schedule, sort_key, archived_at";
 
 /// Actions proposées au tout premier lancement (reprises de Notion), modifiables.
-const DEFAULT_HABITS: &[(&str, &str)] = &[("Faire de l’anglais", "languages"), ("Marcher", "footprints"), ("Bouger un peu", "activity")];
+const DEFAULT_HABITS: &[(&str, &str)] = &[
+    ("Faire de l’anglais", "languages"),
+    ("Marcher", "footprints"),
+    ("Bouger un peu", "activity"),
+];
 
 impl Atlas {
     /// Crée les actions par défaut une seule fois, au premier lancement.
@@ -139,10 +146,17 @@ impl Atlas {
         if self.setting("habitsSeeded")?.is_some() {
             return Ok(());
         }
-        let count: i64 = self.conn().query_row("SELECT COUNT(*) FROM habits", [], |r| r.get(0))?;
+        let count: i64 = self
+            .conn()
+            .query_row("SELECT COUNT(*) FROM habits", [], |r| r.get(0))?;
         if count == 0 {
             for (name, icon) in DEFAULT_HABITS {
-                self.create_habit(name, Some(icon.to_string()), Schedule::Daily, &Actor::System)?;
+                self.create_habit(
+                    name,
+                    Some(icon.to_string()),
+                    Schedule::Daily,
+                    &Actor::System,
+                )?;
             }
         }
         self.set_setting("habitsSeeded", &serde_json::Value::Bool(true))
@@ -157,28 +171,53 @@ impl Atlas {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn create_habit(&self, name: &str, icon: Option<String>, schedule: Schedule, actor: &Actor) -> Result<Habit> {
+    pub fn create_habit(
+        &self,
+        name: &str,
+        icon: Option<String>,
+        schedule: Schedule,
+        actor: &Actor,
+    ) -> Result<Habit> {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 80 {
             return Err(Error::Invalid("nom de l’action".into()));
         }
         let conn = self.conn();
-        let max: f64 = conn.query_row("SELECT COALESCE(MAX(sort_key), 0) FROM habits", [], |r| r.get(0))?;
+        let max: f64 =
+            conn.query_row("SELECT COALESCE(MAX(sort_key), 0) FROM habits", [], |r| {
+                r.get(0)
+            })?;
         let id = new_id();
         let ts = now();
         conn.execute(
             "INSERT INTO habits (id, name, icon, schedule, sort_key, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
             params![id, name, icon, serde_json::to_string(&schedule)?, max + 1.0, ts],
         )?;
-        let h = conn.query_row(&format!("SELECT {HABIT_COLS} FROM habits WHERE id = ?1"), [&id], row_to_habit)?;
-        log(&conn, actor, "habit", &id, "create", None, Some(&serde_json::to_value(&h)?))?;
+        let h = conn.query_row(
+            &format!("SELECT {HABIT_COLS} FROM habits WHERE id = ?1"),
+            [&id],
+            row_to_habit,
+        )?;
+        log(
+            &conn,
+            actor,
+            "habit",
+            &id,
+            "create",
+            None,
+            Some(&serde_json::to_value(&h)?),
+        )?;
         Ok(h)
     }
 
     pub fn update_habit(&self, id: &str, patch: HabitPatch, actor: &Actor) -> Result<Habit> {
         let conn = self.conn();
         let before = conn
-            .query_row(&format!("SELECT {HABIT_COLS} FROM habits WHERE id = ?1"), [id], row_to_habit)
+            .query_row(
+                &format!("SELECT {HABIT_COLS} FROM habits WHERE id = ?1"),
+                [id],
+                row_to_habit,
+            )
             .optional()?
             .ok_or_else(|| Error::NotFound(format!("action {id}")))?;
         if let Some(n) = &patch.name {
@@ -189,20 +228,47 @@ impl Atlas {
             conn.execute("UPDATE habits SET name = ?2 WHERE id = ?1", params![id, n])?;
         }
         if let Some(icon) = &patch.icon {
-            conn.execute("UPDATE habits SET icon = ?2 WHERE id = ?1", params![id, icon])?;
+            conn.execute(
+                "UPDATE habits SET icon = ?2 WHERE id = ?1",
+                params![id, icon],
+            )?;
         }
         if let Some(s) = &patch.schedule {
-            conn.execute("UPDATE habits SET schedule = ?2 WHERE id = ?1", params![id, serde_json::to_string(s)?])?;
+            conn.execute(
+                "UPDATE habits SET schedule = ?2 WHERE id = ?1",
+                params![id, serde_json::to_string(s)?],
+            )?;
         }
         if let Some(k) = patch.sort_key {
-            conn.execute("UPDATE habits SET sort_key = ?2 WHERE id = ?1", params![id, k])?;
+            conn.execute(
+                "UPDATE habits SET sort_key = ?2 WHERE id = ?1",
+                params![id, k],
+            )?;
         }
         if let Some(a) = patch.archived {
-            conn.execute("UPDATE habits SET archived_at = ?2 WHERE id = ?1", params![id, if a { Some(now()) } else { None }])?;
+            conn.execute(
+                "UPDATE habits SET archived_at = ?2 WHERE id = ?1",
+                params![id, if a { Some(now()) } else { None }],
+            )?;
         }
-        conn.execute("UPDATE habits SET updated_at = ?2 WHERE id = ?1", params![id, now()])?;
-        let after = conn.query_row(&format!("SELECT {HABIT_COLS} FROM habits WHERE id = ?1"), [id], row_to_habit)?;
-        log(&conn, actor, "habit", id, "update", Some(&serde_json::to_value(&before)?), Some(&serde_json::to_value(&after)?))?;
+        conn.execute(
+            "UPDATE habits SET updated_at = ?2 WHERE id = ?1",
+            params![id, now()],
+        )?;
+        let after = conn.query_row(
+            &format!("SELECT {HABIT_COLS} FROM habits WHERE id = ?1"),
+            [id],
+            row_to_habit,
+        )?;
+        log(
+            &conn,
+            actor,
+            "habit",
+            id,
+            "update",
+            Some(&serde_json::to_value(&before)?),
+            Some(&serde_json::to_value(&after)?),
+        )?;
         Ok(after)
     }
 
@@ -215,7 +281,9 @@ impl Atlas {
         let done: std::collections::HashMap<String, bool> = {
             let conn = self.conn();
             let mut stmt = conn.prepare("SELECT habit_id, done FROM habit_logs WHERE date = ?1")?;
-            let rows = stmt.query_map([date], |r| Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?)))?;
+            let rows = stmt.query_map([date], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, bool>(1)?))
+            })?;
             rows.collect::<rusqlite::Result<_>>()?
         };
         let list = habits
@@ -230,15 +298,32 @@ impl Atlas {
                     .unwrap_or(true);
                 logged || (active_that_day && h.schedule.is_due(day))
             })
-            .map(|h| DayHabit { done: done.get(&h.id).copied().unwrap_or(false), habit: h })
+            .map(|h| DayHabit {
+                done: done.get(&h.id).copied().unwrap_or(false),
+                habit: h,
+            })
             .collect();
-        Ok(DayView { date: date.to_string(), habits: list, note: self.day_note(date)? })
+        Ok(DayView {
+            date: date.to_string(),
+            habits: list,
+            note: self.day_note(date)?,
+        })
     }
 
-    pub fn set_habit_done(&self, habit_id: &str, date: &str, done: bool, actor: &Actor) -> Result<()> {
+    pub fn set_habit_done(
+        &self,
+        habit_id: &str,
+        date: &str,
+        done: bool,
+        actor: &Actor,
+    ) -> Result<()> {
         parse_date(date)?;
         let conn = self.conn();
-        let exists: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM habits WHERE id = ?1)", [habit_id], |r| r.get(0))?;
+        let exists: bool = conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM habits WHERE id = ?1)",
+            [habit_id],
+            |r| r.get(0),
+        )?;
         if !exists {
             return Err(Error::NotFound(format!("action {habit_id}")));
         }
@@ -247,7 +332,15 @@ impl Atlas {
              ON CONFLICT(habit_id, date) DO UPDATE SET done = excluded.done, updated_at = excluded.updated_at",
             params![habit_id, date, done, now()],
         )?;
-        log(&conn, actor, "habit_log", &format!("{habit_id}/{date}"), if done { "done" } else { "undone" }, None, None)
+        log(
+            &conn,
+            actor,
+            "habit_log",
+            &format!("{habit_id}/{date}"),
+            if done { "done" } else { "undone" },
+            None,
+            None,
+        )
     }
 
     /// Actions réalisées entre deux dates incluses.
@@ -260,7 +353,12 @@ impl Atlas {
              WHERE l.done = 1 AND l.date BETWEEN ?1 AND ?2 ORDER BY l.date, h.sort_key",
         )?;
         let rows = stmt.query_map(params![from, to], |r| {
-            Ok(DoneEntry { date: r.get(0)?, habit_id: r.get(1)?, name: r.get(2)?, icon: r.get(3)? })
+            Ok(DoneEntry {
+                date: r.get(0)?,
+                habit_id: r.get(1)?,
+                name: r.get(2)?,
+                icon: r.get(3)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -268,15 +366,33 @@ impl Atlas {
     pub fn day_note(&self, date: &str) -> Result<DayNote> {
         let conn = self.conn();
         Ok(conn
-            .query_row("SELECT date, text, mood, page_id FROM day_notes WHERE date = ?1", [date], |r| {
-                Ok(DayNote { date: r.get(0)?, text: r.get(1)?, mood: r.get(2)?, page_id: r.get(3)? })
-            })
+            .query_row(
+                "SELECT date, text, mood, page_id FROM day_notes WHERE date = ?1",
+                [date],
+                |r| {
+                    Ok(DayNote {
+                        date: r.get(0)?,
+                        text: r.get(1)?,
+                        mood: r.get(2)?,
+                        page_id: r.get(3)?,
+                    })
+                },
+            )
             .optional()?
-            .unwrap_or(DayNote { date: date.to_string(), ..Default::default() }))
+            .unwrap_or(DayNote {
+                date: date.to_string(),
+                ..Default::default()
+            }))
     }
 
     /// Le petit mot est privé : seule la personne peut l'écrire.
-    pub fn set_day_note(&self, date: &str, text: &str, mood: Option<String>, actor: &Actor) -> Result<DayNote> {
+    pub fn set_day_note(
+        &self,
+        date: &str,
+        text: &str,
+        mood: Option<String>,
+        actor: &Actor,
+    ) -> Result<DayNote> {
         if !matches!(actor, Actor::User) {
             return Err(Error::Invalid("le petit mot est privé".into()));
         }
@@ -295,7 +411,11 @@ impl Atlas {
     pub fn day_note_page(&self, date: &str) -> Result<String> {
         let note = self.day_note(date)?;
         if let Some(id) = note.page_id {
-            if self.get_page(&id).map(|p| p.deleted_at.is_none()).unwrap_or(false) {
+            if self
+                .get_page(&id)
+                .map(|p| p.deleted_at.is_none())
+                .unwrap_or(false)
+            {
                 return Ok(id);
             }
         }
@@ -331,7 +451,8 @@ impl Atlas {
         if to_d < from_d {
             return Err(Error::Invalid("période".into()));
         }
-        let first_monday = from_d - chrono::Duration::days(from_d.weekday().num_days_from_monday() as i64);
+        let first_monday =
+            from_d - chrono::Duration::days(from_d.weekday().num_days_from_monday() as i64);
         let mut weeks = vec![];
         let mut w = first_monday;
         while w <= to_d {
@@ -355,7 +476,13 @@ impl Atlas {
                     }
                 }
             }
-            out.push(HabitStats { habit_id: h.id, name: h.name, icon: h.icon, done_days: mine.len() as u32, weekly });
+            out.push(HabitStats {
+                habit_id: h.id,
+                name: h.name,
+                icon: h.icon,
+                done_days: mine.len() as u32,
+                weekly,
+            });
         }
         let mut days: Vec<&str> = entries.iter().map(|e| e.date.as_str()).collect();
         days.sort_unstable();
@@ -363,7 +490,10 @@ impl Atlas {
         Ok(Stats {
             from: from.into(),
             to: to.into(),
-            weeks: weeks.iter().map(|d| d.format("%Y-%m-%d").to_string()).collect(),
+            weeks: weeks
+                .iter()
+                .map(|d| d.format("%Y-%m-%d").to_string())
+                .collect(),
             habits: out,
             active_days: days.len() as u32,
         })
@@ -371,9 +501,25 @@ impl Atlas {
 }
 
 pub fn french_date(d: NaiveDate) -> String {
-    const MONTHS: [&str; 12] =
-        ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-    let day = if d.day() == 1 { "1er".to_string() } else { d.day().to_string() };
+    const MONTHS: [&str; 12] = [
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    ];
+    let day = if d.day() == 1 {
+        "1er".to_string()
+    } else {
+        d.day().to_string()
+    };
     format!("{} {} {}", day, MONTHS[d.month0() as usize], d.year())
 }
 
@@ -396,9 +542,13 @@ mod tests {
         assert_eq!(hs.len(), 3);
         let day = a.day_view("2026-12-01").unwrap();
         assert_eq!(day.habits.len(), 3);
-        a.set_habit_done(&hs[0].id, "2026-12-01", true, &Actor::User).unwrap();
+        a.set_habit_done(&hs[0].id, "2026-12-01", true, &Actor::User)
+            .unwrap();
         assert!(a.day_view("2026-12-01").unwrap().habits[0].done);
-        assert!(!a.day_view("2026-12-02").unwrap().habits[0].done, "chaque jour a ses propres cases");
+        assert!(
+            !a.day_view("2026-12-02").unwrap().habits[0].done,
+            "chaque jour a ses propres cases"
+        );
         let e = a.done_entries("2026-11-30", "2026-12-06").unwrap();
         assert_eq!(e.len(), 1);
     }
@@ -407,23 +557,67 @@ mod tests {
     fn schedules() {
         let (_d, a) = atlas();
         // 2026-12-01 est un mardi.
-        let h = a.create_habit("Sport", None, Schedule::Weekdays { days: vec![1, 3, 5] }, &Actor::User).unwrap();
+        let h = a
+            .create_habit(
+                "Sport",
+                None,
+                Schedule::Weekdays {
+                    days: vec![1, 3, 5],
+                },
+                &Actor::User,
+            )
+            .unwrap();
         assert!(a.day_view("2026-12-01").unwrap().habits.is_empty());
         assert_eq!(a.day_view("2026-12-02").unwrap().habits.len(), 1);
-        a.create_habit("Dentiste", None, Schedule::Once { date: "2026-12-04".into() }, &Actor::User).unwrap();
+        a.create_habit(
+            "Dentiste",
+            None,
+            Schedule::Once {
+                date: "2026-12-04".into(),
+            },
+            &Actor::User,
+        )
+        .unwrap();
         assert_eq!(a.day_view("2026-12-04").unwrap().habits.len(), 2);
         // Archivée : disparaît des jours suivants mais reste là où elle a été cochée.
-        a.set_habit_done(&h.id, "2026-11-30", true, &Actor::User).unwrap();
-        a.update_habit(&h.id, HabitPatch { archived: Some(true), ..Default::default() }, &Actor::User).unwrap();
-        assert!(a.day_view("2026-11-30").unwrap().habits.iter().any(|x| x.habit.id == h.id));
-        assert!(!a.day_view("2099-01-02").unwrap().habits.iter().any(|x| x.habit.id == h.id));
+        a.set_habit_done(&h.id, "2026-11-30", true, &Actor::User)
+            .unwrap();
+        a.update_habit(
+            &h.id,
+            HabitPatch {
+                archived: Some(true),
+                ..Default::default()
+            },
+            &Actor::User,
+        )
+        .unwrap();
+        assert!(a
+            .day_view("2026-11-30")
+            .unwrap()
+            .habits
+            .iter()
+            .any(|x| x.habit.id == h.id));
+        assert!(!a
+            .day_view("2099-01-02")
+            .unwrap()
+            .habits
+            .iter()
+            .any(|x| x.habit.id == h.id));
     }
 
     #[test]
     fn day_note_is_private_and_extends_to_page() {
         let (_d, a) = atlas();
-        assert!(a.set_day_note("2026-12-01", "x", None, &Actor::Ai("claude".into())).is_err());
-        a.set_day_note("2026-12-01", "Belle journée", Some("calme".into()), &Actor::User).unwrap();
+        assert!(a
+            .set_day_note("2026-12-01", "x", None, &Actor::Ai("claude".into()))
+            .is_err());
+        a.set_day_note(
+            "2026-12-01",
+            "Belle journée",
+            Some("calme".into()),
+            &Actor::User,
+        )
+        .unwrap();
         let id = a.day_note_page("2026-12-01").unwrap();
         assert_eq!(a.day_note_page("2026-12-01").unwrap(), id);
         let p = a.get_page(&id).unwrap();
@@ -434,7 +628,9 @@ mod tests {
     #[test]
     fn stats_by_week() {
         let (_d, a) = atlas();
-        let h = a.create_habit("Lire", None, Schedule::Daily, &Actor::User).unwrap();
+        let h = a
+            .create_habit("Lire", None, Schedule::Daily, &Actor::User)
+            .unwrap();
         for d in ["2026-11-30", "2026-12-01", "2026-12-08"] {
             a.set_habit_done(&h.id, d, true, &Actor::User).unwrap();
         }

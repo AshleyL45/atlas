@@ -54,7 +54,9 @@ pub struct NewPage {
 #[serde(rename_all = "camelCase")]
 pub struct PagePatch {
     pub title: Option<String>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub icon: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub cover_media: Option<Option<String>>,
     pub content: Option<serde_json::Value>,
     pub content_text: Option<String>,
@@ -110,7 +112,9 @@ fn excerpt(text: &str) -> String {
 fn validate_space(space: &str) -> Result<()> {
     let ok = !space.is_empty()
         && space.len() <= 40
-        && space.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
+        && space
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_');
     if ok {
         Ok(())
     } else {
@@ -140,7 +144,9 @@ impl Atlas {
         let conn = self.conn();
         let id = new_id();
         let ts = now();
-        let content = new.content.unwrap_or_else(|| serde_json::json!({"type": "doc", "content": []}));
+        let content = new
+            .content
+            .unwrap_or_else(|| serde_json::json!({"type": "doc", "content": []}));
         conn.execute(
             "INSERT INTO pages (id, space, parent_id, title, icon, content, content_text, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
@@ -155,16 +161,32 @@ impl Atlas {
                 ts
             ],
         )?;
-        let page = conn.query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [&id], row_to_page)?;
-        log(&conn, actor, "page", &id, "create", None, Some(&serde_json::to_value(&page)?))?;
+        let page = conn.query_row(
+            &format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"),
+            [&id],
+            row_to_page,
+        )?;
+        log(
+            &conn,
+            actor,
+            "page",
+            &id,
+            "create",
+            None,
+            Some(&serde_json::to_value(&page)?),
+        )?;
         Ok(page)
     }
 
     pub fn get_page(&self, id: &str) -> Result<Page> {
         let conn = self.conn();
-        conn.query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [id], row_to_page)
-            .optional()?
-            .ok_or_else(|| Error::NotFound(format!("page {id}")))
+        conn.query_row(
+            &format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"),
+            [id],
+            row_to_page,
+        )
+        .optional()?
+        .ok_or_else(|| Error::NotFound(format!("page {id}")))
     }
 
     /// Pages d'un espace, les plus récemment modifiées d'abord.
@@ -216,7 +238,11 @@ impl Atlas {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
         let before = tx
-            .query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [id], row_to_page)
+            .query_row(
+                &format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"),
+                [id],
+                row_to_page,
+            )
             .optional()?
             .ok_or_else(|| Error::NotFound(format!("page {id}")))?;
 
@@ -232,7 +258,10 @@ impl Atlas {
                 .optional()?;
             let due = match last.and_then(|t| chrono::DateTime::parse_from_rfc3339(&t).ok()) {
                 None => true,
-                Some(t) => (chrono::Utc::now() - t.with_timezone(&chrono::Utc)).num_seconds() >= VERSION_INTERVAL_SECS,
+                Some(t) => {
+                    (chrono::Utc::now() - t.with_timezone(&chrono::Utc)).num_seconds()
+                        >= VERSION_INTERVAL_SECS
+                }
             };
             // Une modification par une IA est toujours précédée d'une version.
             if due || matches!(actor, Actor::Ai(_)) {
@@ -248,27 +277,55 @@ impl Atlas {
             tx.execute("UPDATE pages SET title = ?2 WHERE id = ?1", params![id, t])?;
         }
         if let Some(icon) = &patch.icon {
-            tx.execute("UPDATE pages SET icon = ?2 WHERE id = ?1", params![id, icon])?;
+            tx.execute(
+                "UPDATE pages SET icon = ?2 WHERE id = ?1",
+                params![id, icon],
+            )?;
         }
         if let Some(cover) = &patch.cover_media {
-            tx.execute("UPDATE pages SET cover_media = ?2 WHERE id = ?1", params![id, cover])?;
+            tx.execute(
+                "UPDATE pages SET cover_media = ?2 WHERE id = ?1",
+                params![id, cover],
+            )?;
         }
         if let Some(c) = &patch.content {
             tx.execute(
                 "UPDATE pages SET content = ?2, content_text = ?3 WHERE id = ?1",
-                params![id, serde_json::to_string(c)?, patch.content_text.clone().unwrap_or_default()],
+                params![
+                    id,
+                    serde_json::to_string(c)?,
+                    patch.content_text.clone().unwrap_or_default()
+                ],
             )?;
             // Liens internes ([[…]]) : recalculés pour les liens retour.
             tx.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
             for target in crate::culture::extract_links(c) {
                 if target != id {
-                    tx.execute("INSERT OR IGNORE INTO page_links (source_id, target_id) VALUES (?1, ?2)", params![id, target])?;
+                    tx.execute(
+                        "INSERT OR IGNORE INTO page_links (source_id, target_id) VALUES (?1, ?2)",
+                        params![id, target],
+                    )?;
                 }
             }
         }
-        tx.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![id, ts])?;
-        let after = tx.query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [id], row_to_page)?;
-        log(&tx, actor, "page", id, "update", Some(&serde_json::to_value(&before)?), Some(&serde_json::to_value(&after)?))?;
+        tx.execute(
+            "UPDATE pages SET updated_at = ?2 WHERE id = ?1",
+            params![id, ts],
+        )?;
+        let after = tx.query_row(
+            &format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"),
+            [id],
+            row_to_page,
+        )?;
+        log(
+            &tx,
+            actor,
+            "page",
+            id,
+            "update",
+            Some(&serde_json::to_value(&before)?),
+            Some(&serde_json::to_value(&after)?),
+        )?;
         tx.commit()?;
         Ok(after)
     }
@@ -276,7 +333,10 @@ impl Atlas {
     /// Envoie la page à la corbeille (récupérable).
     pub fn trash_page(&self, id: &str, actor: &Actor) -> Result<()> {
         let conn = self.conn();
-        let n = conn.execute("UPDATE pages SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL", params![id, now()])?;
+        let n = conn.execute(
+            "UPDATE pages SET deleted_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now()],
+        )?;
         if n == 0 {
             return Err(Error::NotFound(format!("page {id}")));
         }
@@ -293,19 +353,41 @@ impl Atlas {
     /// mettre à la corbeille.
     pub fn delete_page_forever(&self, id: &str, actor: &Actor) -> Result<()> {
         if !matches!(actor, Actor::User) {
-            return Err(Error::Invalid("seule la personne peut supprimer définitivement".into()));
+            return Err(Error::Invalid(
+                "seule la personne peut supprimer définitivement".into(),
+            ));
         }
         let conn = self.conn();
         let before = conn
-            .query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [id], row_to_page)
+            .query_row(
+                &format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"),
+                [id],
+                row_to_page,
+            )
             .optional()?;
-        conn.execute("UPDATE pages SET parent_id = NULL WHERE parent_id = ?1", [id])?;
+        conn.execute(
+            "UPDATE pages SET parent_id = NULL WHERE parent_id = ?1",
+            [id],
+        )?;
         conn.execute("DELETE FROM pages WHERE id = ?1", [id])?;
-        log(&conn, actor, "page", id, "delete", before.map(|p| serde_json::to_value(p)).transpose()?.as_ref(), None)
+        log(
+            &conn,
+            actor,
+            "page",
+            id,
+            "delete",
+            before
+                .map(|p| serde_json::to_value(p))
+                .transpose()?
+                .as_ref(),
+            None,
+        )
     }
 
     pub fn search_pages(&self, query: &str, limit: u32) -> Result<Vec<SearchHit>> {
-        let Some(q) = fts_query(query) else { return Ok(vec![]) };
+        let Some(q) = fts_query(query) else {
+            return Ok(vec![]);
+        };
         let conn = self.conn();
         let mut stmt = conn.prepare(
             "SELECT p.id, p.space, p.title,
@@ -317,7 +399,13 @@ impl Atlas {
              LIMIT ?2",
         )?;
         let rows = stmt.query_map(params![q, limit], |r| {
-            Ok(SearchHit { id: r.get(0)?, space: r.get(1)?, title: r.get(2)?, snippet: r.get(3)?, updated_at: r.get(4)? })
+            Ok(SearchHit {
+                id: r.get(0)?,
+                space: r.get(1)?,
+                title: r.get(2)?,
+                snippet: r.get(3)?,
+                updated_at: r.get(4)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -328,7 +416,12 @@ impl Atlas {
             "SELECT id, title, actor, created_at FROM page_versions WHERE page_id = ?1 ORDER BY created_at DESC",
         )?;
         let rows = stmt.query_map([page_id], |r| {
-            Ok(PageVersion { id: r.get(0)?, title: r.get(1)?, actor: r.get(2)?, created_at: r.get(3)? })
+            Ok(PageVersion {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                actor: r.get(2)?,
+                created_at: r.get(3)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -350,7 +443,11 @@ impl Atlas {
         // Forcer une version de l'état courant.
         {
             let conn = self.conn();
-            let cur = conn.query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [&page_id], row_to_page)?;
+            let cur = conn.query_row(
+                &format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"),
+                [&page_id],
+                row_to_page,
+            )?;
             conn.execute(
                 "INSERT INTO page_versions (id, page_id, title, content, actor, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![new_id(), page_id, cur.title, serde_json::to_string(&cur.content)?, actor.as_str(), now()],
@@ -358,7 +455,12 @@ impl Atlas {
         }
         self.update_page(
             &page_id,
-            PagePatch { title: Some(title), content: Some(content), content_text: Some(text), ..Default::default() },
+            PagePatch {
+                title: Some(title),
+                content: Some(content),
+                content_text: Some(text),
+                ..Default::default()
+            },
             actor,
         )
     }
@@ -374,7 +476,10 @@ pub fn doc_text(doc: &serde_json::Value) -> String {
             for c in children {
                 walk(c, out);
             }
-            if v.get("type").and_then(|t| t.as_str()).is_some_and(|t| t != "text") {
+            if v.get("type")
+                .and_then(|t| t.as_str())
+                .is_some_and(|t| t != "text")
+            {
                 out.push('\n');
             }
         }
@@ -426,12 +531,23 @@ mod tests {
     fn create_update_search_trash() {
         let (_d, a) = atlas();
         let p = a
-            .create_page(NewPage { space: "notes".into(), title: Some("Égypte ancienne".into()), ..Default::default() }, &Actor::User)
+            .create_page(
+                NewPage {
+                    space: "notes".into(),
+                    title: Some("Égypte ancienne".into()),
+                    ..Default::default()
+                },
+                &Actor::User,
+            )
             .unwrap();
         let body = doc("Hatchepsout fut une pharaonne de la XVIIIe dynastie.");
         a.update_page(
             &p.id,
-            PagePatch { content: Some(body.clone()), content_text: Some(doc_text(&body)), ..Default::default() },
+            PagePatch {
+                content: Some(body.clone()),
+                content_text: Some(doc_text(&body)),
+                ..Default::default()
+            },
             &Actor::User,
         )
         .unwrap();
@@ -454,15 +570,76 @@ mod tests {
     #[test]
     fn ai_cannot_delete_forever_and_edits_are_versioned() {
         let (_d, a) = atlas();
-        let p = a.create_page(NewPage { space: "notes".into(), ..Default::default() }, &Actor::User).unwrap();
+        let p = a
+            .create_page(
+                NewPage {
+                    space: "notes".into(),
+                    ..Default::default()
+                },
+                &Actor::User,
+            )
+            .unwrap();
         let ai = Actor::Ai("claude".into());
         assert!(a.delete_page_forever(&p.id, &ai).is_err());
-        a.update_page(&p.id, PagePatch { title: Some("Par l'IA".into()), ..Default::default() }, &ai).unwrap();
-        a.update_page(&p.id, PagePatch { title: Some("Encore".into()), ..Default::default() }, &ai).unwrap();
+        a.update_page(
+            &p.id,
+            PagePatch {
+                title: Some("Par l'IA".into()),
+                ..Default::default()
+            },
+            &ai,
+        )
+        .unwrap();
+        a.update_page(
+            &p.id,
+            PagePatch {
+                title: Some("Encore".into()),
+                ..Default::default()
+            },
+            &ai,
+        )
+        .unwrap();
         assert_eq!(a.page_versions(&p.id).unwrap().len(), 2);
         let v = a.page_versions(&p.id).unwrap().pop().unwrap(); // la plus ancienne
         let restored = a.restore_version(&v.id, &Actor::User).unwrap();
         assert_eq!(restored.title, "");
+    }
+
+    #[test]
+    fn null_clears_a_field() {
+        let (_d, a) = atlas();
+        let p = a
+            .create_page(
+                NewPage {
+                    space: "notes".into(),
+                    ..Default::default()
+                },
+                &Actor::User,
+            )
+            .unwrap();
+        let set: PagePatch = serde_json::from_str(r#"{"coverMedia":"x.png"}"#).unwrap();
+        assert_eq!(
+            a.update_page(&p.id, set, &Actor::User)
+                .unwrap()
+                .cover_media
+                .as_deref(),
+            Some("x.png")
+        );
+        let keep: PagePatch = serde_json::from_str(r#"{"title":"T"}"#).unwrap();
+        assert_eq!(
+            a.update_page(&p.id, keep, &Actor::User)
+                .unwrap()
+                .cover_media
+                .as_deref(),
+            Some("x.png")
+        );
+        let clear: PagePatch = serde_json::from_str(r#"{"coverMedia":null}"#).unwrap();
+        assert_eq!(
+            a.update_page(&p.id, clear, &Actor::User)
+                .unwrap()
+                .cover_media,
+            None
+        );
     }
 
     #[test]
@@ -476,6 +653,14 @@ mod tests {
     #[test]
     fn invalid_space_rejected() {
         let (_d, a) = atlas();
-        assert!(a.create_page(NewPage { space: "Notes Perso".into(), ..Default::default() }, &Actor::User).is_err());
+        assert!(a
+            .create_page(
+                NewPage {
+                    space: "Notes Perso".into(),
+                    ..Default::default()
+                },
+                &Actor::User
+            )
+            .is_err());
     }
 }

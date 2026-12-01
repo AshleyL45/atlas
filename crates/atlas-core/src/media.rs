@@ -41,7 +41,9 @@ pub fn is_safe_file_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= 80
         && !name.starts_with('.')
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
         && name.matches('.').count() == 1
 }
 
@@ -51,10 +53,18 @@ impl Atlas {
             return Err(Error::Invalid("fichier vide".into()));
         }
         if bytes.len() > MAX_MEDIA_BYTES {
-            return Err(Error::Invalid("fichier trop volumineux (50 Mo maximum)".into()));
+            return Err(Error::Invalid(
+                "fichier trop volumineux (50 Mo maximum)".into(),
+            ));
         }
-        let ext = original_name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-        let mime = mime_for(&ext).ok_or_else(|| Error::Invalid(format!("type de fichier non pris en charge : .{ext}")))?;
+        let ext = original_name
+            .rsplit('.')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let mime = mime_for(&ext).ok_or_else(|| {
+            Error::Invalid(format!("type de fichier non pris en charge : .{ext}"))
+        })?;
         let id = new_id();
         let file_name = format!("{id}.{ext}");
         std::fs::write(self.media_dir().join(&file_name), bytes)?;
@@ -63,7 +73,13 @@ impl Atlas {
             "INSERT INTO media (id, file_name, original_name, mime, size, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![id, file_name, original_name, mime, bytes.len() as i64, now()],
         )?;
-        Ok(Media { id, file_name, original_name: Some(original_name.to_string()), mime: mime.into(), size: bytes.len() as i64 })
+        Ok(Media {
+            id,
+            file_name,
+            original_name: Some(original_name.to_string()),
+            mime: mime.into(),
+            size: bytes.len() as i64,
+        })
     }
 
     /// Chemin d'un média à partir de son nom de fichier, ou `None` si le nom
@@ -84,7 +100,15 @@ impl Atlas {
             .query_row(
                 "SELECT id, file_name, original_name, mime, size FROM media WHERE file_name = ?1",
                 [file_name],
-                |r| Ok(Media { id: r.get(0)?, file_name: r.get(1)?, original_name: r.get(2)?, mime: r.get(3)?, size: r.get(4)? }),
+                |r| {
+                    Ok(Media {
+                        id: r.get(0)?,
+                        file_name: r.get(1)?,
+                        original_name: r.get(2)?,
+                        mime: r.get(3)?,
+                        size: r.get(4)?,
+                    })
+                },
             )
             .optional()?)
     }
@@ -103,7 +127,14 @@ mod tests {
         assert!(a.media_path(&m.file_name).is_some());
         assert!(a.get_media(&m.file_name).unwrap().is_some());
         assert!(a.save_media("virus.exe", b"MZ").is_err());
-        for bad in ["../atlas.db", "..\\atlas.db", "a/b.png", ".png", "x.tar.gz", ""] {
+        for bad in [
+            "../atlas.db",
+            "..\\atlas.db",
+            "a/b.png",
+            ".png",
+            "x.tar.gz",
+            "",
+        ] {
             assert!(a.media_path(bad).is_none(), "{bad}");
         }
     }

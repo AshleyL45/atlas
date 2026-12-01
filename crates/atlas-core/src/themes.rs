@@ -40,9 +40,13 @@ pub struct Theme {
 #[serde(rename_all = "camelCase")]
 pub struct ThemePatch {
     pub title: Option<String>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub category_id: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub format: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub description: Option<Option<String>>,
+    #[serde(default, deserialize_with = "crate::util::double_option")]
     pub notes: Option<Option<String>>,
 }
 
@@ -84,7 +88,8 @@ pub struct ParsedTheme {
     pub title: String,
 }
 
-const COLS: &str = "id, title, category_id, format, description, notes, page_id, explored_at, created_at";
+const COLS: &str =
+    "id, title, category_id, format, description, notes, page_id, explored_at, created_at";
 
 fn row(r: &rusqlite::Row) -> rusqlite::Result<Theme> {
     Ok(Theme {
@@ -144,7 +149,9 @@ pub fn parse_theme_bank(md: &str) -> (Vec<ParsedTheme>, Vec<String>) {
             category = Some(split_emoji(h));
             continue;
         }
-        let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) else { continue };
+        let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) else {
+            continue;
+        };
         if category.is_none() {
             continue;
         }
@@ -152,7 +159,10 @@ pub fn parse_theme_bank(md: &str) -> (Vec<ParsedTheme>, Vec<String>) {
         let (format, title) = match item.strip_prefix("**").and_then(|r| r.split_once("**")) {
             Some((fmt, rest)) => {
                 let f = norm(fmt);
-                let rest = rest.trim_start().trim_start_matches(['—', '–', '-', ':']).trim();
+                let rest = rest
+                    .trim_start()
+                    .trim_start_matches(['—', '–', '-', ':'])
+                    .trim();
                 if FORMATS.contains(&f.as_str()) {
                     (Some(f), rest.to_string())
                 } else {
@@ -166,7 +176,11 @@ pub fn parse_theme_bank(md: &str) -> (Vec<ParsedTheme>, Vec<String>) {
             skipped.push(raw.to_string());
             continue;
         }
-        out.push(ParsedTheme { category: category.clone(), format, title });
+        out.push(ParsedTheme {
+            category: category.clone(),
+            format,
+            title,
+        });
     }
     (out, skipped)
 }
@@ -180,60 +194,101 @@ impl Atlas {
              FROM theme_categories c ORDER BY c.sort_key, c.name",
         )?;
         let rows = stmt.query_map([], |r| {
-            Ok(ThemeCategory { id: r.get(0)?, name: r.get(1)?, emoji: r.get(2)?, sort_key: r.get(3)?, count: r.get(4)? })
+            Ok(ThemeCategory {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                emoji: r.get(2)?,
+                sort_key: r.get(3)?,
+                count: r.get(4)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn create_theme_category(&self, name: &str, emoji: Option<String>) -> Result<ThemeCategory> {
+    pub fn create_theme_category(
+        &self,
+        name: &str,
+        emoji: Option<String>,
+    ) -> Result<ThemeCategory> {
         let name = name.trim();
         if name.is_empty() {
             return Err(Error::Invalid("nom de catégorie".into()));
         }
-        if let Some(c) = self.theme_categories()?.into_iter().find(|c| norm(&c.name) == norm(name)) {
+        if let Some(c) = self
+            .theme_categories()?
+            .into_iter()
+            .find(|c| norm(&c.name) == norm(name))
+        {
             return Ok(c);
         }
         let conn = self.conn();
-        let max: f64 = conn.query_row("SELECT COALESCE(MAX(sort_key), 0) FROM theme_categories", [], |r| r.get(0))?;
+        let max: f64 = conn.query_row(
+            "SELECT COALESCE(MAX(sort_key), 0) FROM theme_categories",
+            [],
+            |r| r.get(0),
+        )?;
         let id = new_id();
         conn.execute(
             "INSERT INTO theme_categories (id, name, emoji, sort_key, created_at) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![id, name, emoji, max + 1.0, now()],
         )?;
-        Ok(ThemeCategory { id, name: name.into(), emoji, sort_key: max + 1.0, count: 0 })
+        Ok(ThemeCategory {
+            id,
+            name: name.into(),
+            emoji,
+            sort_key: max + 1.0,
+            count: 0,
+        })
     }
 
     pub fn update_theme_category(&self, id: &str, name: &str, emoji: Option<String>) -> Result<()> {
         if name.trim().is_empty() {
             return Err(Error::Invalid("nom de catégorie".into()));
         }
-        self.conn().execute("UPDATE theme_categories SET name = ?2, emoji = ?3 WHERE id = ?1", params![id, name.trim(), emoji])?;
+        self.conn().execute(
+            "UPDATE theme_categories SET name = ?2, emoji = ?3 WHERE id = ?1",
+            params![id, name.trim(), emoji],
+        )?;
         Ok(())
     }
 
     /// Supprime une catégorie ; ses idées sont conservées, sans catégorie.
     pub fn delete_theme_category(&self, id: &str) -> Result<()> {
         let conn = self.conn();
-        conn.execute("UPDATE themes SET category_id = NULL WHERE category_id = ?1", [id])?;
+        conn.execute(
+            "UPDATE themes SET category_id = NULL WHERE category_id = ?1",
+            [id],
+        )?;
         conn.execute("DELETE FROM theme_categories WHERE id = ?1", [id])?;
         Ok(())
     }
 
     pub fn list_themes(&self) -> Result<Vec<Theme>> {
         let conn = self.conn();
-        let mut stmt = conn.prepare(&format!("SELECT {COLS} FROM themes WHERE deleted_at IS NULL ORDER BY sort_key, created_at"))?;
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {COLS} FROM themes WHERE deleted_at IS NULL ORDER BY sort_key, created_at"
+        ))?;
         let rows = stmt.query_map([], row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn add_theme(&self, title: &str, category_id: Option<String>, format: Option<String>, actor: &Actor) -> Result<Theme> {
+    pub fn add_theme(
+        &self,
+        title: &str,
+        category_id: Option<String>,
+        format: Option<String>,
+        actor: &Actor,
+    ) -> Result<Theme> {
         let title = title.trim();
         if title.is_empty() {
             return Err(Error::Invalid("idée vide".into()));
         }
         check_format(&format)?;
         let conn = self.conn();
-        let max: f64 = conn.query_row("SELECT COALESCE(MAX(sort_key), 0) FROM themes", [], |r| r.get(0))?;
+        let max: f64 =
+            conn.query_row("SELECT COALESCE(MAX(sort_key), 0) FROM themes", [], |r| {
+                r.get(0)
+            })?;
         let id = new_id();
         let ts = now();
         conn.execute(
@@ -241,41 +296,71 @@ impl Atlas {
             params![id, title, category_id, format, max + 1.0, ts],
         )?;
         log(&conn, actor, "theme", &id, "create", None, None)?;
-        Ok(conn.query_row(&format!("SELECT {COLS} FROM themes WHERE id = ?1"), [&id], row)?)
+        Ok(conn.query_row(
+            &format!("SELECT {COLS} FROM themes WHERE id = ?1"),
+            [&id],
+            row,
+        )?)
     }
 
     pub fn update_theme(&self, id: &str, patch: ThemePatch, actor: &Actor) -> Result<Theme> {
         let conn = self.conn();
-        conn.query_row("SELECT id FROM themes WHERE id = ?1 AND deleted_at IS NULL", [id], |r| r.get::<_, String>(0))
-            .optional()?
-            .ok_or_else(|| Error::NotFound(format!("idée {id}")))?;
+        conn.query_row(
+            "SELECT id FROM themes WHERE id = ?1 AND deleted_at IS NULL",
+            [id],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
+        .ok_or_else(|| Error::NotFound(format!("idée {id}")))?;
         if let Some(t) = &patch.title {
             if t.trim().is_empty() {
                 return Err(Error::Invalid("idée vide".into()));
             }
-            conn.execute("UPDATE themes SET title = ?2 WHERE id = ?1", params![id, t.trim()])?;
+            conn.execute(
+                "UPDATE themes SET title = ?2 WHERE id = ?1",
+                params![id, t.trim()],
+            )?;
         }
         if let Some(c) = &patch.category_id {
-            conn.execute("UPDATE themes SET category_id = ?2 WHERE id = ?1", params![id, c])?;
+            conn.execute(
+                "UPDATE themes SET category_id = ?2 WHERE id = ?1",
+                params![id, c],
+            )?;
         }
         if let Some(f) = &patch.format {
             check_format(f)?;
-            conn.execute("UPDATE themes SET format = ?2 WHERE id = ?1", params![id, f])?;
+            conn.execute(
+                "UPDATE themes SET format = ?2 WHERE id = ?1",
+                params![id, f],
+            )?;
         }
         if let Some(d) = &patch.description {
-            conn.execute("UPDATE themes SET description = ?2 WHERE id = ?1", params![id, d])?;
+            conn.execute(
+                "UPDATE themes SET description = ?2 WHERE id = ?1",
+                params![id, d],
+            )?;
         }
         if let Some(n) = &patch.notes {
             conn.execute("UPDATE themes SET notes = ?2 WHERE id = ?1", params![id, n])?;
         }
-        conn.execute("UPDATE themes SET updated_at = ?2 WHERE id = ?1", params![id, now()])?;
+        conn.execute(
+            "UPDATE themes SET updated_at = ?2 WHERE id = ?1",
+            params![id, now()],
+        )?;
         log(&conn, actor, "theme", id, "update", None, None)?;
-        Ok(conn.query_row(&format!("SELECT {COLS} FROM themes WHERE id = ?1"), [id], row)?)
+        Ok(conn.query_row(
+            &format!("SELECT {COLS} FROM themes WHERE id = ?1"),
+            [id],
+            row,
+        )?)
     }
 
     pub fn delete_theme(&self, id: &str, actor: &Actor) -> Result<()> {
         let conn = self.conn();
-        conn.execute("UPDATE themes SET deleted_at = ?2 WHERE id = ?1", params![id, now()])?;
+        conn.execute(
+            "UPDATE themes SET deleted_at = ?2 WHERE id = ?1",
+            params![id, now()],
+        )?;
         log(&conn, actor, "theme", id, "delete", None, None)
     }
 
@@ -284,7 +369,10 @@ impl Atlas {
         let pool: Vec<Theme> = self
             .list_themes()?
             .into_iter()
-            .filter(|t| t.page_id.is_none() && category_id.map_or(true, |c| t.category_id.as_deref() == Some(c)))
+            .filter(|t| {
+                t.page_id.is_none()
+                    && category_id.map_or(true, |c| t.category_id.as_deref() == Some(c))
+            })
             .collect();
         Ok(pick(&pool, seed).cloned())
     }
@@ -294,19 +382,31 @@ impl Atlas {
     pub fn explore_theme(&self, id: &str, opts: ExploreOptions, actor: &Actor) -> Result<String> {
         let theme = {
             let conn = self.conn();
-            conn.query_row(&format!("SELECT {COLS} FROM themes WHERE id = ?1 AND deleted_at IS NULL"), [id], row)
-                .optional()?
-                .ok_or_else(|| Error::NotFound(format!("idée {id}")))?
+            conn.query_row(
+                &format!("SELECT {COLS} FROM themes WHERE id = ?1 AND deleted_at IS NULL"),
+                [id],
+                row,
+            )
+            .optional()?
+            .ok_or_else(|| Error::NotFound(format!("idée {id}")))?
         };
         if let Some(pid) = &theme.page_id {
-            if self.get_page(pid).map(|p| p.deleted_at.is_none()).unwrap_or(false) {
+            if self
+                .get_page(pid)
+                .map(|p| p.deleted_at.is_none())
+                .unwrap_or(false)
+            {
                 return Ok(pid.clone());
             }
         }
         let mut content = opts.content;
         let mut text = opts.content_text.unwrap_or_default();
         // Reprendre la description et les notes de l'idée en tête de fiche.
-        let extra: Vec<String> = [theme.description.clone(), theme.notes.clone()].into_iter().flatten().filter(|s| !s.trim().is_empty()).collect();
+        let extra: Vec<String> = [theme.description.clone(), theme.notes.clone()]
+            .into_iter()
+            .flatten()
+            .filter(|s| !s.trim().is_empty())
+            .collect();
         if !extra.is_empty() {
             let paras: Vec<serde_json::Value> = extra
                 .iter()
@@ -314,7 +414,8 @@ impl Atlas {
                 .map(|l| serde_json::json!({"type": "paragraph", "content": [{"type": "text", "text": l}]}))
                 .collect();
             let callout = serde_json::json!({"type": "callout", "attrs": {"variant": "note"}, "content": paras});
-            let mut doc = content.unwrap_or_else(|| serde_json::json!({"type": "doc", "content": []}));
+            let mut doc =
+                content.unwrap_or_else(|| serde_json::json!({"type": "doc", "content": []}));
             if let Some(arr) = doc.get_mut("content").and_then(|c| c.as_array_mut()) {
                 arr.insert(0, callout);
             }
@@ -325,7 +426,13 @@ impl Atlas {
             content = Some(crate::culture::card_skeleton());
         } else if let (Some(doc), true) = (content.as_mut(), opts.template) {
             // Notes de l'idée en tête, puis le squelette.
-            if let (Some(arr), Some(sk)) = (doc.get_mut("content").and_then(|c| c.as_array_mut()), crate::culture::card_skeleton().get("content").and_then(|c| c.as_array()).cloned()) {
+            if let (Some(arr), Some(sk)) = (
+                doc.get_mut("content").and_then(|c| c.as_array_mut()),
+                crate::culture::card_skeleton()
+                    .get("content")
+                    .and_then(|c| c.as_array())
+                    .cloned(),
+            ) {
                 arr.extend(sk);
             }
         }
@@ -356,20 +463,35 @@ impl Atlas {
 
     /// Importe une banque de thèmes exportée de Notion (Markdown).
     /// `dry_run` : ne rien écrire, seulement compter (prévisualisation).
-    pub fn import_theme_bank(&self, md: &str, dry_run: bool, actor: &Actor) -> Result<ImportReport> {
+    pub fn import_theme_bank(
+        &self,
+        md: &str,
+        dry_run: bool,
+        actor: &Actor,
+    ) -> Result<ImportReport> {
         let (parsed, skipped) = parse_theme_bank(md);
         let with_format = parsed.iter().filter(|p| p.format.is_some()).count();
         let looks_like_bank = !parsed.is_empty() && with_format * 10 >= parsed.len() * 6;
-        let mut report = ImportReport { skipped, looks_like_bank, ..Default::default() };
+        let mut report = ImportReport {
+            skipped,
+            looks_like_bank,
+            ..Default::default()
+        };
         if !looks_like_bank && !dry_run {
             return Err(Error::Invalid("ce fichier ne ressemble pas à une banque de thèmes (il s’agit peut-être d’une fiche du carnet)".into()));
         }
         let mut cats = self.theme_categories()?;
         let existing: std::collections::HashSet<(Option<String>, String)> = {
-            let by_id: std::collections::HashMap<String, String> = cats.iter().map(|c| (c.id.clone(), norm(&c.name))).collect();
+            let by_id: std::collections::HashMap<String, String> =
+                cats.iter().map(|c| (c.id.clone(), norm(&c.name))).collect();
             self.list_themes()?
                 .into_iter()
-                .map(|t| (t.category_id.and_then(|c| by_id.get(&c).cloned()), norm(&t.title)))
+                .map(|t| {
+                    (
+                        t.category_id.and_then(|c| by_id.get(&c).cloned()),
+                        norm(&t.title),
+                    )
+                })
                 .collect()
         };
         let mut seen_cats = std::collections::HashSet::new();
@@ -407,8 +529,10 @@ impl Atlas {
             self.add_theme(&p.title, category_id, p.format, actor)?;
         }
         if dry_run {
-            let known: std::collections::HashSet<String> = cats.iter().map(|c| norm(&c.name)).collect();
-            report.categories_created = seen_cats.iter().filter(|n| !known.contains(*n)).count() as u32;
+            let known: std::collections::HashSet<String> =
+                cats.iter().map(|c| norm(&c.name)).collect();
+            report.categories_created =
+                seen_cats.iter().filter(|n| !known.contains(*n)).count() as u32;
         }
         Ok(report)
     }
@@ -420,7 +544,10 @@ impl Atlas {
             "UPDATE themes SET deleted_at = ?2 WHERE category_id = ?1 AND deleted_at IS NULL AND page_id IS NULL",
             params![id, now()],
         )?;
-        conn.execute("UPDATE themes SET category_id = NULL WHERE category_id = ?1", [id])?;
+        conn.execute(
+            "UPDATE themes SET category_id = NULL WHERE category_id = ?1",
+            [id],
+        )?;
         conn.execute("DELETE FROM theme_categories WHERE id = ?1", [id])?;
         log(&conn, actor, "theme_category", id, "delete", None, None)?;
         Ok(n as u32)
@@ -438,7 +565,8 @@ impl Atlas {
             .into_iter()
             .filter(|c| {
                 let mut ch = c.name.chars();
-                let digits = ch.next().is_some_and(|x| x.is_ascii_digit()) && ch.next().is_some_and(|x| x.is_ascii_digit());
+                let digits = ch.next().is_some_and(|x| x.is_ascii_digit())
+                    && ch.next().is_some_and(|x| x.is_ascii_digit());
                 let rest: String = ch.collect();
                 digits && rest.trim_start().starts_with(['—', '–', '-'])
             })
@@ -460,7 +588,10 @@ impl Atlas {
 
     /// Recherche dans les idées (titre, description, notes), sans accents.
     pub fn search_themes(&self, query: &str, limit: usize) -> Result<Vec<Theme>> {
-        let terms: Vec<String> = norm(query).split_whitespace().map(|s| s.to_string()).collect();
+        let terms: Vec<String> = norm(query)
+            .split_whitespace()
+            .map(|s| s.to_string())
+            .collect();
         if terms.is_empty() {
             return Ok(vec![]);
         }
@@ -468,7 +599,12 @@ impl Atlas {
             .list_themes()?
             .into_iter()
             .filter(|t| {
-                let hay = norm(&format!("{} {} {}", t.title, t.description.as_deref().unwrap_or(""), t.notes.as_deref().unwrap_or("")));
+                let hay = norm(&format!(
+                    "{} {} {}",
+                    t.title,
+                    t.description.as_deref().unwrap_or(""),
+                    t.notes.as_deref().unwrap_or("")
+                ));
                 terms.iter().all(|w| hay.contains(w.as_str()))
             })
             .take(limit)
@@ -501,10 +637,20 @@ mod tests {
     fn parse_notion_bank() {
         let (items, skipped) = parse_theme_bank(SAMPLE);
         assert!(skipped.is_empty());
-        assert_eq!(items.len(), 5, "les puces de l’encadré d’intro sont ignorées");
-        assert_eq!(items[0].category, Some((Some("🏺".into()), "Égypte ancienne".into())));
+        assert_eq!(
+            items.len(),
+            5,
+            "les puces de l’encadré d’intro sont ignorées"
+        );
+        assert_eq!(
+            items[0].category,
+            Some((Some("🏺".into()), "Égypte ancienne".into()))
+        );
         assert_eq!(items[0].format.as_deref(), Some("panorama"));
-        assert_eq!(items[1].title, "Hatchepsout : comment une femme est devenue pharaon");
+        assert_eq!(
+            items[1].title,
+            "Hatchepsout : comment une femme est devenue pharaon"
+        );
         assert_eq!(items[3].format, None);
         assert_eq!(items[3].title, "Une idée sans format");
     }
@@ -517,12 +663,21 @@ mod tests {
         assert_eq!(preview.themes_created, 4);
         assert_eq!(preview.duplicates, 1);
         assert_eq!(preview.categories_created, 2);
-        assert!(a.list_themes().unwrap().is_empty(), "la prévisualisation n’écrit rien");
+        assert!(
+            a.list_themes().unwrap().is_empty(),
+            "la prévisualisation n’écrit rien"
+        );
         let r = a.import_theme_bank(SAMPLE, false, &Actor::System).unwrap();
         assert_eq!((r.themes_created, r.categories_created), (4, 2));
         let again = a.import_theme_bank(SAMPLE, false, &Actor::System).unwrap();
-        assert_eq!(again.themes_created, 0, "un second import ne crée aucun doublon");
-        assert_eq!(a.theme_categories().unwrap()[0].emoji.as_deref(), Some("🏺"));
+        assert_eq!(
+            again.themes_created, 0,
+            "un second import ne crée aucun doublon"
+        );
+        assert_eq!(
+            a.theme_categories().unwrap()[0].emoji.as_deref(),
+            Some("🏺")
+        );
         assert_eq!(a.search_themes("meduse feministe", 5).unwrap().len(), 1);
     }
 
@@ -531,20 +686,37 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let a = Atlas::open(d.path()).unwrap();
         // Simule l'import raté d'une fiche Notion.
-        let bad = a.create_theme_category("05 — Méduse dans l’art", None).unwrap();
-        a.add_theme("Image", Some(bad.id.clone()), None, &Actor::User).unwrap();
-        let mine = a.add_theme("Mon idée à moi", None, None, &Actor::User).unwrap();
+        let bad = a
+            .create_theme_category("05 — Méduse dans l’art", None)
+            .unwrap();
+        a.add_theme("Image", Some(bad.id.clone()), None, &Actor::User)
+            .unwrap();
+        let mine = a
+            .add_theme("Mon idée à moi", None, None, &Actor::User)
+            .unwrap();
         a.seed_theme_bank().unwrap();
         a.seed_theme_bank().unwrap();
         let all = a.list_themes().unwrap();
-        assert_eq!(all.len(), 391 + 1, "banque intégrée + idée personnelle, sans l’import raté");
+        assert_eq!(
+            all.len(),
+            391 + 1,
+            "banque intégrée + idée personnelle, sans l’import raté"
+        );
         assert!(all.iter().any(|t| t.id == mine.id));
-        assert!(a.theme_categories().unwrap().iter().all(|c| !c.name.starts_with("05")));
+        assert!(a
+            .theme_categories()
+            .unwrap()
+            .iter()
+            .all(|c| !c.name.starts_with("05")));
         assert_eq!(a.theme_categories().unwrap().len(), 27);
         assert!(!NOTION_BANK.contains("version accessible"));
         // Un fichier qui n'est pas une banque est refusé.
         let fiche = "# Méduse\n\n## 01 — Les bases\n\n- Qui est Méduse ?\n- Le récit\n";
-        assert!(!a.import_theme_bank(fiche, true, &Actor::User).unwrap().looks_like_bank);
+        assert!(
+            !a.import_theme_bank(fiche, true, &Actor::User)
+                .unwrap()
+                .looks_like_bank
+        );
         assert!(a.import_theme_bank(fiche, false, &Actor::User).is_err());
     }
 
@@ -553,16 +725,47 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let a = Atlas::open(d.path()).unwrap();
         a.seed_culture_defaults().unwrap();
-        let t = a.add_theme("Méduse", None, Some("focus".into()), &Actor::User).unwrap();
-        a.update_theme(&t.id, ThemePatch { notes: Some(Some("Lire Ovide".into())), ..Default::default() }, &Actor::User).unwrap();
+        let t = a
+            .add_theme("Méduse", None, Some("focus".into()), &Actor::User)
+            .unwrap();
+        a.update_theme(
+            &t.id,
+            ThemePatch {
+                notes: Some(Some("Lire Ovide".into())),
+                ..Default::default()
+            },
+            &Actor::User,
+        )
+        .unwrap();
         assert!(a.random_theme(None, 42).unwrap().is_some());
-        let opts = || ExploreOptions { domain_id: None, format: None, template: true, content: None, content_text: None };
+        let opts = || ExploreOptions {
+            domain_id: None,
+            format: None,
+            template: true,
+            content: None,
+            content_text: None,
+        };
         let pid = a.explore_theme(&t.id, opts(), &Actor::User).unwrap();
-        assert_eq!(a.explore_theme(&t.id, opts(), &Actor::User).unwrap(), pid, "pas de doublon");
+        assert_eq!(
+            a.explore_theme(&t.id, opts(), &Actor::User).unwrap(),
+            pid,
+            "pas de doublon"
+        );
         let card = a.get_card(&pid).unwrap();
-        assert_eq!((card.title.as_str(), card.format.as_str()), ("Méduse", "focus"));
-        assert!(a.get_page(&pid).unwrap().content.to_string().contains("Lire Ovide"));
-        assert!(a.random_theme(None, 1).unwrap().is_none(), "une idée explorée ne sort plus au hasard");
+        assert_eq!(
+            (card.title.as_str(), card.format.as_str()),
+            ("Méduse", "focus")
+        );
+        assert!(a
+            .get_page(&pid)
+            .unwrap()
+            .content
+            .to_string()
+            .contains("Lire Ovide"));
+        assert!(
+            a.random_theme(None, 1).unwrap().is_none(),
+            "une idée explorée ne sort plus au hasard"
+        );
     }
 }
 
@@ -572,13 +775,29 @@ mod real_export {
     #[test]
     #[ignore]
     fn parse_real_export() {
-        let Ok(path) = std::env::var("ATLAS_BANK_MD") else { return };
+        let Ok(path) = std::env::var("ATLAS_BANK_MD") else {
+            return;
+        };
         let md = std::fs::read_to_string(path).unwrap();
         let (items, skipped) = super::parse_theme_bank(&md);
-        let cats: std::collections::BTreeSet<_> = items.iter().filter_map(|i| i.category.clone()).map(|c| c.1).collect();
+        let cats: std::collections::BTreeSet<_> = items
+            .iter()
+            .filter_map(|i| i.category.clone())
+            .map(|c| c.1)
+            .collect();
         let no_fmt = items.iter().filter(|i| i.format.is_none()).count();
-        println!("{} idées, {} catégories, {} sans format, {} ignorées", items.len(), cats.len(), no_fmt, skipped.len());
-        for s in skipped.iter().take(5) { println!("ignorée : {s}"); }
-        for i in items.iter().filter(|i| i.format.is_none()).take(5) { println!("sans format : {}", i.title); }
+        println!(
+            "{} idées, {} catégories, {} sans format, {} ignorées",
+            items.len(),
+            cats.len(),
+            no_fmt,
+            skipped.len()
+        );
+        for s in skipped.iter().take(5) {
+            println!("ignorée : {s}");
+        }
+        for i in items.iter().filter(|i| i.format.is_none()).take(5) {
+            println!("sans format : {}", i.title);
+        }
     }
 }

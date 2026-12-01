@@ -16,7 +16,10 @@ impl Atlas {
         let mut out = BTreeMap::new();
         for row in rows {
             let (k, v) = row?;
-            out.insert(k, serde_json::from_str(&v).unwrap_or(serde_json::Value::Null));
+            out.insert(
+                k,
+                serde_json::from_str(&v).unwrap_or(serde_json::Value::Null),
+            );
         }
         Ok(out)
     }

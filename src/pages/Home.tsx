@@ -8,6 +8,7 @@ import { CaptureInput, InboxRow, useInbox } from "../components/daily/InboxList"
 import { UpcomingList } from "../components/daily/UpcomingList";
 import { WeekStrip } from "../components/daily/WeekStrip";
 import { useToast } from "../components/Toast";
+import { EnglishHomeCard, ReadingHomeCard } from "../components/learning/HomeCards";
 import { api, errorText, type PageSummary } from "../lib/api";
 import { useOnChange } from "../lib/bus";
 import { today } from "../lib/dates";
@@ -95,7 +96,10 @@ export function Home() {
           <UpcomingList limit={4} />
         </section>
 
-        <section className="card span-2">
+        <EnglishHomeCard />
+        <ReadingHomeCard />
+
+        <section className="card" style={{ gridColumn: "1 / -1" }}>
           <div className="card-head">
             <h2>Dernières pages</h2>
             <Link to="/notes" className="card-link">Toutes les notes</Link>

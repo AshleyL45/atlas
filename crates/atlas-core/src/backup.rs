@@ -38,13 +38,21 @@ impl Atlas {
             self.prune_auto_backups()?;
         }
         let size = std::fs::metadata(&path)?.len();
-        Ok(BackupInfo { file_name, path: path.display().to_string(), size, automatic })
+        Ok(BackupInfo {
+            file_name,
+            path: path.display().to_string(),
+            size,
+            automatic,
+        })
     }
 
     /// Fait une sauvegarde automatique si aucune n'a été faite aujourd'hui.
     pub fn daily_backup_if_needed(&self) -> Result<Option<BackupInfo>> {
         let today = format!("atlas_auto_{}", chrono::Local::now().format("%Y-%m-%d"));
-        let done = self.list_backups()?.iter().any(|b| b.file_name.starts_with(&today));
+        let done = self
+            .list_backups()?
+            .iter()
+            .any(|b| b.file_name.starts_with(&today));
         if done {
             Ok(None)
         } else {
@@ -94,11 +102,20 @@ mod tests {
     fn backup_is_a_valid_database() {
         let d = tempfile::tempdir().unwrap();
         let a = Atlas::open(d.path()).unwrap();
-        a.create_page(NewPage { space: "notes".into(), title: Some("Test".into()), ..Default::default() }, &Actor::User)
-            .unwrap();
+        a.create_page(
+            NewPage {
+                space: "notes".into(),
+                title: Some("Test".into()),
+                ..Default::default()
+            },
+            &Actor::User,
+        )
+        .unwrap();
         let b = a.backup_now(false).unwrap();
         let copy = rusqlite::Connection::open(&b.path).unwrap();
-        let n: i64 = copy.query_row("SELECT COUNT(*) FROM pages", [], |r| r.get(0)).unwrap();
+        let n: i64 = copy
+            .query_row("SELECT COUNT(*) FROM pages", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(n, 1);
         assert!(a.daily_backup_if_needed().unwrap().is_some());
         assert!(a.daily_backup_if_needed().unwrap().is_none());

@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/learning.css";
 import "./styles/editor.css";
 
 // Pas de menu contextuel du navigateur hors des zones de saisie.
