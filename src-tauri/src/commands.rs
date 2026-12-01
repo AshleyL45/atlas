@@ -406,3 +406,13 @@ pub fn themes_import(state: State<AppState>, markdown: String, dry_run: bool) ->
 pub fn themes_search(state: State<AppState>, query: String, limit: Option<usize>) -> R<Vec<Theme>> {
     state.atlas.search_themes(&query, limit.unwrap_or(8))
 }
+
+#[tauri::command]
+pub fn page_duplicate(state: State<AppState>, id: String) -> R<String> {
+    state.atlas.duplicate_page(&id, &ME)
+}
+
+#[tauri::command]
+pub fn theme_category_delete_all(state: State<AppState>, id: String) -> R<u32> {
+    state.atlas.delete_theme_category_with_themes(&id, &ME)
+}

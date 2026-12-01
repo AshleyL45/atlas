@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { culture, errorText, type CardFormat, type Domain, type PageSummary, type Status } from "../../lib/api";
 import { notifyChange, useOnChange } from "../../lib/bus";
-import { cardTemplate, domainTint, domainTree, FORMAT_HINTS, FORMAT_LABELS, FORMATS, templateText } from "../../lib/culture";
+import { domainTint, domainTree, FORMAT_HINTS, FORMAT_LABELS, FORMATS } from "../../lib/culture";
 import { mediaUrl } from "../../lib/media";
 import { spaceLabel } from "../../lib/spaces";
 import { useToast } from "../Toast";
@@ -117,10 +117,7 @@ export function NewCardModal({ onClose, initialTitle = "" }: { onClose: () => vo
   const create = async () => {
     if (!title.trim()) { toast("Donnez un titre à la fiche."); return; }
     try {
-      const c = await culture.createCard({
-        title: title.trim(), format, domainId,
-        ...(template ? { content: cardTemplate(format), contentText: templateText(format) } : {}),
-      });
+      const c = await culture.createCard({ title: title.trim(), format, domainId, template });
       notifyChange("culture");
       onClose();
       navigate(`/page/${c.pageId}`);
@@ -135,7 +132,7 @@ export function NewCardModal({ onClose, initialTitle = "" }: { onClose: () => vo
         <label className="field"><span>Domaine</span><DomainSelect domains={domains} value={domainId} onChange={setDomainId} /></label>
         <label className="check-line">
           <button type="button" role="switch" aria-checked={template} className="toggle" onClick={() => setTemplate(!template)} aria-label="Partir d’un modèle" />
-          Partir d’un modèle (sections à remplir ou supprimer librement)
+          Partir du squelette de fiche (introduction, plan, développement, bibliographie…)
         </label>
         <button type="submit" hidden />
       </form>

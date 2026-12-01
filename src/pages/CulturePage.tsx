@@ -112,7 +112,7 @@ export function CulturePage() {
             </CoverArt>
             <div className="body">
               <span className="title">{c.title || "Sans titre"}</span>
-              <span className="meta"><span>{domainPath(domains, c.domainId) || "—"}</span>{statusDot(c.statusId)}</span>
+              <span className="meta"><span>{domainPath(domains, c.domainId) || "Sans domaine"}</span>{statusDot(c.statusId)}</span>
             </div>
           </Link>
         ))}

@@ -1,5 +1,5 @@
 // Petits outils partagés par le carnet de culture et la banque de thèmes.
-import type { CardFormat, Domain, JSONContent, StatusTone } from "./api";
+import type { CardFormat, Domain, StatusTone } from "./api";
 
 export const FORMAT_LABELS: Record<CardFormat, string> = { panorama: "Panorama", dossier: "Dossier", focus: "Focus" };
 export const FORMAT_HINTS: Record<CardFormat, string> = {
@@ -75,64 +75,6 @@ export function centuryLabel(year: number): string {
 export function centuryKey(year: number): number {
   if (year < 0 && Math.ceil(-year / 100) > 30) return -Math.ceil(-year / 1000) * 1000;
   return year < 0 ? -Math.ceil(-year / 100) * 100 : Math.floor((year - 1) / 100) * 100;
-}
-
-// ---------------------------------------------------------------- Modèles de fiche
-
-const h2 = (text: string): JSONContent => ({ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] });
-const p = (): JSONContent => ({ type: "paragraph" });
-const bullets = (): JSONContent => ({ type: "bulletList", content: [{ type: "listItem", content: [p()] }] });
-const tasks = (): JSONContent => ({ type: "taskList", content: [{ type: "taskItem", attrs: { checked: false }, content: [p()] }] });
-const callout = (variant: string, text: string): JSONContent => ({
-  type: "callout", attrs: { variant },
-  content: [{ type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text }] }, p()],
-});
-
-const SECTIONS: Record<CardFormat, JSONContent[]> = {
-  panorama: [
-    h2("Introduction"), p(),
-    h2("Contexte"), p(),
-    h2("Repères essentiels"), bullets(),
-    h2("Grandes périodes ou grands courants"), p(),
-    h2("Personnages ou événements importants"), bullets(),
-    h2("Débats et interprétations"), p(),
-  ],
-  dossier: [
-    h2("Introduction"), p(),
-    h2("Contexte"), p(),
-    h2("Développement"), p(),
-    h2("Concepts importants"), bullets(),
-    h2("Débats et différentes interprétations"), p(),
-  ],
-  focus: [
-    h2("En bref"), p(),
-    h2("Contexte"), p(),
-    h2("L’essentiel"), p(),
-    h2("Œuvres, sources, représentations"), bullets(),
-    h2("Interprétations"), p(),
-  ],
-};
-
-/** Modèle facultatif : des sections à remplir ou supprimer librement. */
-export function cardTemplate(format: CardFormat): JSONContent {
-  return {
-    type: "doc",
-    content: [
-      ...SECTIONS[format],
-      callout("source", "Sources et ressources"),
-      callout("info", "Ce que je retiens"),
-      callout("note", "Mes réflexions personnelles"),
-      h2("Questions à approfondir"), tasks(),
-      h2("Sujets associés"), { type: "paragraph", content: [{ type: "text", text: "Tapez « [[ » pour lier une autre fiche." }] },
-    ],
-  };
-}
-
-export function templateText(format: CardFormat): string {
-  const out: string[] = [];
-  const walk = (n: JSONContent) => { if (typeof n.text === "string") out.push(n.text as string); n.content?.forEach(walk); };
-  walk(cardTemplate(format));
-  return out.join("\n");
 }
 
 /** Typographie française : espace insécable avant ? ! : ; » et après «. */

@@ -1,6 +1,6 @@
 [package]
 name = "atlas"
-description = "Atlas — second cerveau numérique local"
+description = "Atlas, second cerveau numérique local"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

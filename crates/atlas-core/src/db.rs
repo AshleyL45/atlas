@@ -11,7 +11,7 @@ use rusqlite::Connection;
 use crate::Result;
 
 const MIGRATIONS: &[&str] = &[
-    // v1 — fondations : réglages, pages, versions, médias, journal, recherche.
+    // v1 : fondations : réglages, pages, versions, médias, journal, recherche.
     r#"
     CREATE TABLE settings (
         key        TEXT PRIMARY KEY,
@@ -95,7 +95,7 @@ const MIGRATIONS: &[&str] = &[
         VALUES (new.rowid, new.title, new.content_text);
     END;
     "#,
-    // v2 — organisation : actions du jour, suivi, petit mot, pense-bête, agenda.
+    // v2 : organisation : actions du jour, suivi, petit mot, pense-bête, agenda.
     r#"
     -- Une action (« Marcher », « Faire de l'anglais »…) et son rythme.
     -- `schedule` (JSON) : {"type":"daily"} | {"type":"weekdays","days":[1,3,5]}
@@ -164,7 +164,7 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX idx_events_start ON events(start);
     "#,
-    // v3 — connaissances : carnet de culture, liens entre pages, banque de thèmes.
+    // v3 : connaissances : carnet de culture, liens entre pages, banque de thèmes.
     r#"
     -- Domaines et sous-domaines (parent_id), créés librement.
     CREATE TABLE domains (

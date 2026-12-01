@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorText, themes, type CardFormat, type Domain, type ImportReport, type Theme, type ThemeCategory } from "../../lib/api";
 import { notifyChange } from "../../lib/bus";
-import { cardTemplate, FORMAT_LABELS, FORMATS, frTypo, templateText } from "../../lib/culture";
+import { FORMAT_LABELS, FORMATS, frTypo } from "../../lib/culture";
 import { useToast } from "../Toast";
 import { DomainSelect, FormatPicker, Modal, useCultureMeta } from "./shared";
 
@@ -53,9 +53,7 @@ export function ExploreModal({ theme, category, onClose }: { theme: Theme; categ
   const go = async () => {
     setBusy(true);
     try {
-      const pageId = await themes.explore(theme.id, {
-        domainId, format, ...(template ? { content: cardTemplate(format), contentText: templateText(format) } : {}),
-      });
+      const pageId = await themes.explore(theme.id, { domainId, format, template });
       notifyChange("themes");
       notifyChange("culture");
       onClose();
@@ -72,7 +70,7 @@ export function ExploreModal({ theme, category, onClose }: { theme: Theme; categ
         <label className="field"><span>Domaine du carnet</span><DomainSelect domains={domains} value={domainId} onChange={setDomainId} /></label>
         <label className="check-line">
           <button type="button" role="switch" aria-checked={template} className="toggle" onClick={() => setTemplate(!template)} aria-label="Partir d’un modèle" />
-          Partir d’un modèle de fiche
+          Partir du squelette de fiche
         </label>
       </div>
     </Modal>
@@ -178,7 +176,7 @@ export function ImportBankModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Importer la banque de thèmes de Notion" onClose={onClose} width={560}
       footer={done ? <><span /><button className="btn btn-primary" onClick={onClose}>Terminer</button></> : <><span /><div style={{ display: "flex", gap: 8 }}><button className="btn" onClick={onClose}>Annuler</button>
-        <button className="btn btn-primary" disabled={!preview || preview.themesCreated === 0} onClick={run}>{preview ? `Importer ${preview.themesCreated} sujet${preview.themesCreated > 1 ? "s" : ""}` : "Importer"}</button></div></>}>
+        <button className="btn btn-primary" disabled={!preview || !preview.looksLikeBank || preview.themesCreated === 0} onClick={run}>{preview ? `Importer ${preview.themesCreated} sujet${preview.themesCreated > 1 ? "s" : ""}` : "Importer"}</button></div></>}>
       {done ? (
         <div className="form">
           <p style={{ margin: 0, fontSize: 15 }}><strong>{done.themesCreated}</strong> sujets importés dans <strong>{done.categoriesCreated}</strong> nouvelles catégories.</p>
@@ -192,7 +190,12 @@ export function ImportBankModal({ onClose }: { onClose: () => void }) {
             <FileUp size={15} /> {fileName || "Choisir le fichier .md"}
             <input type="file" accept=".md,.markdown,text/markdown" hidden onChange={(e) => pick(e.target.files?.[0])} />
           </label>
-          {preview && (
+          {preview && !preview.looksLikeBank && (
+            <div className="card" style={{ padding: 16, background: "var(--warn-bg)", borderColor: "transparent", color: "var(--warn-ink)" }}>
+              Ce fichier ne ressemble pas à une banque de thèmes : c’est sans doute une fiche du carnet. Pour importer une fiche, utilisez « Importer » dans le Carnet de culture.
+            </div>
+          )}
+          {preview && preview.looksLikeBank && (
             <div className="card" style={{ padding: 16 }}>
               <div><strong>{preview.themesFound}</strong> sujets trouvés dans <strong>{preview.categoriesFound}</strong> catégories.</div>
               <div className="muted small" style={{ marginTop: 6 }}>

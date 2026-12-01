@@ -271,7 +271,7 @@ export const culture = {
   deleteStatus: (id: string) => invoke<void>("status_delete", { id }),
   cards: () => invoke<CultureCard[]>("cards_list"),
   card: (pageId: string) => invoke<CultureCard>("card_get", { pageId }),
-  createCard: (card: { title: string; domainId?: string | null; format?: CardFormat; statusId?: string | null; date?: string | null; content?: JSONContent; contentText?: string }) =>
+  createCard: (card: { title: string; domainId?: string | null; format?: CardFormat; statusId?: string | null; date?: string | null; content?: JSONContent; contentText?: string; template?: boolean }) =>
     invoke<CultureCard>("card_create", { card }),
   updateCard: (pageId: string, patch: CardPatch) => invoke<CultureCard>("card_update", { pageId, patch }),
   relate: (a: string, b: string) => invoke<void>("pages_relate", { a, b }),
@@ -279,6 +279,7 @@ export const culture = {
   related: (id: string) => invoke<PageSummary[]>("pages_related", { id }),
   backlinks: (id: string) => invoke<PageSummary[]>("pages_backlinks", { id }),
   findPages: (query: string, limit = 8) => invoke<PageSummary[]>("pages_find", { query, limit }),
+  duplicate: (id: string) => invoke<string>("page_duplicate", { id }),
 };
 
 // ---------------------------------------------------------------- Banque de thèmes
@@ -310,6 +311,7 @@ export interface ImportReport {
   themesCreated: number;
   duplicates: number;
   skipped: string[];
+  looksLikeBank: boolean;
 }
 
 export const themes = {
@@ -317,13 +319,14 @@ export const themes = {
   createCategory: (name: string, emoji: string | null = null) => invoke<ThemeCategory>("theme_category_create", { name, emoji }),
   updateCategory: (id: string, name: string, emoji: string | null) => invoke<void>("theme_category_update", { id, name, emoji }),
   deleteCategory: (id: string) => invoke<void>("theme_category_delete", { id }),
+  deleteCategoryWithThemes: (id: string) => invoke<number>("theme_category_delete_all", { id }),
   list: () => invoke<Theme[]>("themes_list"),
   add: (title: string, categoryId: string | null, format: CardFormat | null) => invoke<Theme>("theme_add", { title, categoryId, format }),
   update: (id: string, patch: { title?: string; categoryId?: string | null; format?: CardFormat | null; description?: string | null; notes?: string | null }) =>
     invoke<Theme>("theme_update", { id, patch }),
   remove: (id: string) => invoke<void>("theme_delete", { id }),
   random: (categoryId: string | null) => invoke<Theme | null>("theme_random", { categoryId, seed: Math.floor(Math.random() * 2 ** 52) }),
-  explore: (id: string, options: { domainId: string | null; format: CardFormat | null; content?: JSONContent; contentText?: string }) =>
+  explore: (id: string, options: { domainId: string | null; format: CardFormat | null; template: boolean }) =>
     invoke<string>("theme_explore", { id, options }),
   importBank: (markdown: string, dryRun: boolean) => invoke<ImportReport>("themes_import", { markdown, dryRun }),
   search: (query: string, limit = 8) => invoke<Theme[]>("themes_search", { query, limit }),

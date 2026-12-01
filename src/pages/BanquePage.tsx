@@ -145,9 +145,16 @@ export function BanquePage() {
           <nav className="cat-list" aria-label="Catégories">
             <button className="cat-item" aria-pressed={selected === null} onClick={() => setSelected(null)}><span className="emo">✦</span> Toutes <span className="n">{total}</span></button>
             {cats.map((c) => (
-              <button key={c.id} className="cat-item" aria-pressed={selected === c.id} onClick={() => setSelected(selected === c.id ? null : c.id)}>
-                <span className="emo">{c.emoji ?? "•"}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span><span className="n">{c.count}</span>
-              </button>
+              <div key={c.id} className="cat-row">
+                <button className="cat-item" aria-pressed={selected === c.id} onClick={() => setSelected(selected === c.id ? null : c.id)}>
+                  <span className="emo">{c.emoji ?? "•"}</span><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span><span className="n">{c.count}</span>
+                </button>
+                <button className="icon-btn cat-del" title="Supprimer la catégorie et ses idées" aria-label={`Supprimer la catégorie ${c.name} et ses idées`}
+                  onClick={async () => {
+                    if (!window.confirm(`Supprimer la catégorie « ${c.name} » et ses ${c.count} idée${c.count > 1 ? "s" : ""} ? Les idées déjà transformées en fiche sont conservées.`)) return;
+                    try { await themes.deleteCategoryWithThemes(c.id); if (selected === c.id) setSelected(null); notifyChange("themes"); toast("Catégorie supprimée."); } catch (e) { toast(errorText(e)); }
+                  }}><Trash2 size={13} /></button>
+              </div>
             ))}
             {uncategorized > 0 && <button className="cat-item" aria-pressed={selected === "none"} onClick={() => setSelected(selected === "none" ? null : "none")}><span className="emo">·</span> Sans catégorie <span className="n">{uncategorized}</span></button>}
             <button className="cat-item" style={{ color: "var(--muted)" }} onClick={() => setModal("category")}><span className="emo">+</span> Nouvelle catégorie</button>

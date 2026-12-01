@@ -15,7 +15,7 @@ pub const MAX_MEDIA_BYTES: usize = 50 * 1024 * 1024;
 #[serde(rename_all = "camelCase")]
 pub struct Media {
     pub id: String,
-    /// Nom du fichier dans `medias/` — c'est lui qu'on référence dans les pages.
+    /// Nom du fichier dans `medias/` : c'est lui qu'on référence dans les pages.
     pub file_name: String,
     pub original_name: Option<String>,
     pub mime: String,

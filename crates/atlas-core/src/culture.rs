@@ -59,6 +59,9 @@ pub struct NewCard {
     pub date: Option<String>,
     pub content: Option<serde_json::Value>,
     pub content_text: Option<String>,
+    /// Partir du squelette de fiche (si aucun contenu n'est fourni).
+    #[serde(default)]
+    pub template: bool,
 }
 
 #[derive(Debug, Default, Clone, Deserialize)]
@@ -277,14 +280,20 @@ impl Atlas {
             Some(s) => Some(s),
             None => self.list_statuses()?.into_iter().next().map(|s| s.id),
         };
+        let (content, content_text) = match (new.content, new.template) {
+            (Some(c), _) => {
+                let t = new.content_text.unwrap_or_else(|| crate::pages::doc_text(&c));
+                (Some(c), Some(t))
+            }
+            (None, true) => {
+                let c = card_skeleton();
+                let t = crate::pages::doc_text(&c);
+                (Some(c), Some(t))
+            }
+            (None, false) => (None, new.content_text),
+        };
         let page = self.create_page(
-            NewPage {
-                space: SPACE.into(),
-                title: Some(new.title.trim().to_string()),
-                content: new.content,
-                content_text: new.content_text,
-                ..Default::default()
-            },
+            NewPage { space: SPACE.into(), title: Some(new.title.trim().to_string()), content, content_text, ..Default::default() },
             actor,
         )?;
         let date = new.date.or_else(|| Some(chrono::Local::now().format("%Y-%m-%d").to_string()));
@@ -343,6 +352,50 @@ impl Atlas {
         let after = self.get_card(page_id)?;
         log(&self.conn(), actor, "culture_card", page_id, "update", Some(&serde_json::to_value(&before)?), Some(&serde_json::to_value(&after)?))?;
         Ok(after)
+    }
+
+    /// Duplique une page (et ses propriétés de fiche, le cas échéant).
+    /// Sert notamment à partir du « Modèle de fiche » pour un nouveau sujet.
+    pub fn duplicate_page(&self, id: &str, actor: &Actor) -> Result<String> {
+        let src = self.get_page(id)?;
+        let text = crate::pages::doc_text(&src.content);
+        let title = if src.title.ends_with("(à dupliquer)") {
+            "Nouvelle fiche".to_string()
+        } else if src.title.trim().is_empty() {
+            "Sans titre (copie)".to_string()
+        } else {
+            format!("{} (copie)", src.title.trim())
+        };
+        let page = self.create_page(
+            NewPage { space: src.space.clone(), parent_id: src.parent_id.clone(), title: Some(title), icon: src.icon.clone(), content: Some(src.content.clone()), content_text: Some(text) },
+            actor,
+        )?;
+        let conn = self.conn();
+        conn.execute("UPDATE pages SET cover_media = ?2 WHERE id = ?1", params![page.id, src.cover_media])?;
+        let card: Option<(Option<String>, String, Option<String>, Option<i64>, Option<i64>, Option<String>)> = conn
+            .query_row(
+                "SELECT domain_id, format, status_id, period_start, period_end, period_label FROM culture_cards WHERE page_id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            )
+            .optional()?;
+        if let Some((domain, format, status, ps, pe, pl)) = card {
+            let first_status: Option<String> = conn.query_row("SELECT id FROM statuses ORDER BY sort_key LIMIT 1", [], |r| r.get(0)).optional()?;
+            conn.execute(
+                "INSERT INTO culture_cards (page_id, domain_id, format, status_id, date, period_start, period_end, period_label) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![page.id, domain, format, first_status.or(status), chrono::Local::now().format("%Y-%m-%d").to_string(), ps, pe, pl],
+            )?;
+        }
+        Ok(page.id)
+    }
+
+    /// Crée une fois la fiche « Modèle de fiche (à dupliquer) ».
+    pub fn seed_template_card(&self) -> Result<()> {
+        if self.setting("templateCardSeeded")?.is_some() {
+            return Ok(());
+        }
+        self.create_card(NewCard { title: "Modèle de fiche (à dupliquer)".into(), format: Some("dossier".into()), template: true, ..Default::default() }, &Actor::System)?;
+        self.set_setting("templateCardSeeded", &serde_json::Value::Bool(true))
     }
 
     // ------------------------------------------------------------ Relations et liens
@@ -445,6 +498,52 @@ impl Atlas {
     }
 }
 
+/// Squelette d'une fiche du carnet : des sections à développer ou supprimer.
+pub fn card_skeleton() -> serde_json::Value {
+    use serde_json::{json, Value};
+    let h = |level: u8, t: &str| json!({"type": "heading", "attrs": {"level": level}, "content": [{"type": "text", "text": t}]});
+    let hint = |t: &str| json!({"type": "paragraph", "content": [{"type": "text", "marks": [{"type": "italic"}], "text": t}]});
+    let p = || json!({"type": "paragraph"});
+    let bullets = |items: &[&str]| json!({"type": "bulletList", "content": items.iter().map(|t| json!({"type": "listItem", "content": [
+        if t.is_empty() { json!({"type": "paragraph"}) } else { json!({"type": "paragraph", "content": [{"type": "text", "text": t}]}) }]})).collect::<Vec<Value>>()});
+    let ordered = |items: &[&str]| json!({"type": "orderedList", "attrs": {"start": 1}, "content": items.iter().map(|t| json!({"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": t}]}]})).collect::<Vec<Value>>()});
+    let callout = |variant: &str, title: &str| json!({"type": "callout", "attrs": {"variant": variant}, "content": [
+        {"type": "paragraph", "content": [{"type": "text", "marks": [{"type": "bold"}], "text": title}]}, {"type": "paragraph"}]});
+    let cell = |kind: &str, t: &str| json!({"type": kind, "attrs": {"colspan": 1, "rowspan": 1, "colwidth": null}, "content": [
+        if t.is_empty() { json!({"type": "paragraph"}) } else { json!({"type": "paragraph", "content": [{"type": "text", "text": t}]}) }]});
+    let row = |kind: &str, cells: &[&str]| json!({"type": "tableRow", "content": cells.iter().map(|c| cell(kind, c)).collect::<Vec<Value>>()});
+    json!({"type": "doc", "content": [
+        h(2, "Introduction"),
+        hint("De quoi parle-t-on ? Pourquoi ce sujet m’intéresse, et ce que je cherche à comprendre."),
+        h(2, "Plan"),
+        ordered(&["Première partie", "Deuxième partie", "Troisième partie"]),
+        h(2, "Développement"),
+        h(3, "1. Première partie"), p(),
+        h(3, "2. Deuxième partie"), p(),
+        h(3, "3. Troisième partie"), p(),
+        h(2, "Repères essentiels"),
+        {"type": "table", "content": [
+            row("tableHeader", &["Date", "Événement ou personnage", "Pourquoi c’est important"]),
+            row("tableCell", &["", "", ""]),
+            row("tableCell", &["", "", ""]),
+        ]},
+        h(2, "Notions et vocabulaire"),
+        bullets(&[""]),
+        h(2, "Débats et interprétations"),
+        hint("Les différents points de vue, les controverses, ce qui fait encore discuter."),
+        callout("info", "Ce que je retiens"),
+        callout("note", "Mes réflexions personnelles"),
+        h(2, "Questions à approfondir"),
+        {"type": "taskList", "content": [{"type": "taskItem", "attrs": {"checked": false}, "content": [{"type": "paragraph"}]}]},
+        h(2, "Bibliographie et ressources"),
+        h(3, "Livres"), bullets(&[""]),
+        h(3, "Articles et sites"), bullets(&[""]),
+        h(3, "Vidéos et podcasts"), bullets(&[""]),
+        h(2, "Fiches liées"),
+        hint("Tapez [[ pour lier une autre fiche du carnet."),
+    ]})
+}
+
 /// Identifiants des pages mentionnées dans un document (nœuds « pageLink »).
 pub fn extract_links(doc: &serde_json::Value) -> Vec<String> {
     fn walk(v: &serde_json::Value, out: &mut Vec<String>) {
@@ -524,6 +623,23 @@ mod tests {
 
         assert_eq!(a.find_pages_by_title("hatch", 5).unwrap().len(), 1);
         assert_eq!(a.find_pages_by_title("egypte", 5).unwrap()[0].id, pano.page_id);
+    }
+
+    #[test]
+    fn template_and_duplicate() {
+        let (_d, a) = atlas();
+        a.seed_template_card().unwrap();
+        a.seed_template_card().unwrap();
+        let cards = a.list_cards().unwrap();
+        assert_eq!(cards.len(), 1);
+        let model = &cards[0];
+        assert!(a.get_page(&model.page_id).unwrap().content.to_string().contains("Bibliographie et ressources"));
+        let copy = a.duplicate_page(&model.page_id, &Actor::User).unwrap();
+        let c = a.get_card(&copy).unwrap();
+        assert_eq!(c.title, "Nouvelle fiche");
+        assert_eq!(c.format, "dossier");
+        assert!(a.search_pages("bibliographie", 10).unwrap().len() >= 2);
+        assert!(!card_skeleton().to_string().contains('—'), "pas de tiret cadratin");
     }
 
     #[test]

@@ -72,7 +72,7 @@ export const Callout = Node.create({
         dom.className = `callout callout-${v}`;
         dom.dataset.callout = v;
         button.innerHTML = CALLOUT_VARIANTS[v].icon;
-        button.title = `${CALLOUT_VARIANTS[v].label} — cliquer pour changer de type`;
+        button.title = `${CALLOUT_VARIANTS[v].label} : cliquer pour changer de type`;
         button.setAttribute("aria-label", `Type d’encadré : ${CALLOUT_VARIANTS[v].label}. Cliquer pour changer.`);
         button.disabled = !editor.isEditable;
       };

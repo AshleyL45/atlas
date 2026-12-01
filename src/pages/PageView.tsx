@@ -1,11 +1,12 @@
 // Écran d'une page : titre, éditeur, enregistrement automatique, historique.
 import type { Editor as TEditor } from "@tiptap/core";
-import { ChevronRight, History, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, History, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CardCover, CardHeader, LinksPanel } from "../components/culture/CardHeader";
 import { useToast } from "../components/Toast";
 import { forgetTitle } from "../editor/PageLink";
+import { culture } from "../lib/api";
 import { notifyChange } from "../lib/bus";
 import { Editor } from "../editor/Editor";
 import { api, errorText, type Page, type PagePatch, type PageVersion } from "../lib/api";
@@ -126,6 +127,13 @@ export function PageView() {
           </span>
           <button type="button" className="icon-btn" title="Historique des versions" aria-label="Historique des versions" onClick={() => setShowHistory(true)}>
             <History size={16} strokeWidth={1.8} />
+          </button>
+          <button type="button" className="icon-btn" title="Dupliquer la page" aria-label="Dupliquer la page"
+            onClick={async () => {
+              await flush();
+              try { const copy = await culture.duplicate(id); notifyChange("culture"); toast("Page dupliquée."); navigate(`/page/${copy}`); } catch (e) { toast(errorText(e)); }
+            }}>
+            <Copy size={16} strokeWidth={1.8} />
           </button>
           <button type="button" className="icon-btn" title="Mettre à la corbeille" aria-label="Mettre à la corbeille" onClick={trash}>
             <Trash2 size={16} strokeWidth={1.8} />

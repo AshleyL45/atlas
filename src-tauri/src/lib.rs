@@ -128,6 +128,8 @@ pub fn run() {
             app.manage(AppState { atlas: atlas.clone() });
             let _ = atlas.seed_default_habits();
             let _ = atlas.seed_culture_defaults();
+            let _ = atlas.seed_template_card();
+            let _ = atlas.seed_theme_bank();
             start_reminder_loop(handle.clone(), atlas.clone());
 
             // Capture rapide depuis n'importe où : Ctrl+Alt+N.
@@ -253,6 +255,8 @@ pub fn run() {
             commands::theme_explore,
             commands::themes_import,
             commands::themes_search,
+            commands::page_duplicate,
+            commands::theme_category_delete_all,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Atlas");

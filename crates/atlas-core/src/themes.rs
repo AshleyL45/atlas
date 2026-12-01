@@ -46,11 +46,16 @@ pub struct ThemePatch {
     pub notes: Option<Option<String>>,
 }
 
+/// La banque de thèmes reprise de Notion, intégrée à l'application.
+pub const NOTION_BANK: &str = include_str!("../data/banque_themes.md");
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExploreOptions {
     pub domain_id: Option<String>,
     pub format: Option<String>,
+    #[serde(default)]
+    pub template: bool,
     /// Contenu de départ (modèle de fiche), préparé par l'interface.
     pub content: Option<serde_json::Value>,
     pub content_text: Option<String>,
@@ -66,6 +71,9 @@ pub struct ImportReport {
     pub duplicates: u32,
     /// Lignes de liste qui n'ont pas pu être interprétées.
     pub skipped: Vec<String>,
+    /// Le fichier ressemble bien à une banque de thèmes (la plupart des
+    /// idées ont un format Panorama, Dossier ou Focus).
+    pub looks_like_bank: bool,
 }
 
 /// Une idée lue dans un export Notion.
@@ -313,6 +321,17 @@ impl Atlas {
             text = format!("{}\n{}", extra.join("\n"), text);
             content = Some(doc);
         }
+        if content.is_none() && opts.template {
+            content = Some(crate::culture::card_skeleton());
+        } else if let (Some(doc), true) = (content.as_mut(), opts.template) {
+            // Notes de l'idée en tête, puis le squelette.
+            if let (Some(arr), Some(sk)) = (doc.get_mut("content").and_then(|c| c.as_array_mut()), crate::culture::card_skeleton().get("content").and_then(|c| c.as_array()).cloned()) {
+                arr.extend(sk);
+            }
+        }
+        if let Some(doc) = &content {
+            text = crate::pages::doc_text(doc);
+        }
         let card = self.create_card(
             NewCard {
                 title: theme.title.clone(),
@@ -322,6 +341,7 @@ impl Atlas {
                 date: None,
                 content,
                 content_text: Some(text),
+                template: false,
             },
             actor,
         )?;
@@ -338,7 +358,12 @@ impl Atlas {
     /// `dry_run` : ne rien écrire, seulement compter (prévisualisation).
     pub fn import_theme_bank(&self, md: &str, dry_run: bool, actor: &Actor) -> Result<ImportReport> {
         let (parsed, skipped) = parse_theme_bank(md);
-        let mut report = ImportReport { skipped, ..Default::default() };
+        let with_format = parsed.iter().filter(|p| p.format.is_some()).count();
+        let looks_like_bank = !parsed.is_empty() && with_format * 10 >= parsed.len() * 6;
+        let mut report = ImportReport { skipped, looks_like_bank, ..Default::default() };
+        if !looks_like_bank && !dry_run {
+            return Err(Error::Invalid("ce fichier ne ressemble pas à une banque de thèmes (il s’agit peut-être d’une fiche du carnet)".into()));
+        }
         let mut cats = self.theme_categories()?;
         let existing: std::collections::HashSet<(Option<String>, String)> = {
             let by_id: std::collections::HashMap<String, String> = cats.iter().map(|c| (c.id.clone(), norm(&c.name))).collect();
@@ -386,6 +411,51 @@ impl Atlas {
             report.categories_created = seen_cats.iter().filter(|n| !known.contains(*n)).count() as u32;
         }
         Ok(report)
+    }
+
+    /// Supprime une catégorie et toutes ses idées non encore explorées.
+    pub fn delete_theme_category_with_themes(&self, id: &str, actor: &Actor) -> Result<u32> {
+        let conn = self.conn();
+        let n = conn.execute(
+            "UPDATE themes SET deleted_at = ?2 WHERE category_id = ?1 AND deleted_at IS NULL AND page_id IS NULL",
+            params![id, now()],
+        )?;
+        conn.execute("UPDATE themes SET category_id = NULL WHERE category_id = ?1", [id])?;
+        conn.execute("DELETE FROM theme_categories WHERE id = ?1", [id])?;
+        log(&conn, actor, "theme_category", id, "delete", None, None)?;
+        Ok(n as u32)
+    }
+
+    /// Une seule fois : retire un import raté (une fiche importée par erreur
+    /// comme banque : catégories « 03 — … », idées sans format), puis intègre
+    /// la banque de thèmes reprise de Notion.
+    pub fn seed_theme_bank(&self) -> Result<()> {
+        if self.setting("themeBankSeeded")?.is_some() {
+            return Ok(());
+        }
+        let bad: Vec<String> = self
+            .theme_categories()?
+            .into_iter()
+            .filter(|c| {
+                let mut ch = c.name.chars();
+                let digits = ch.next().is_some_and(|x| x.is_ascii_digit()) && ch.next().is_some_and(|x| x.is_ascii_digit());
+                let rest: String = ch.collect();
+                digits && rest.trim_start().starts_with(['—', '–', '-'])
+            })
+            .map(|c| c.id)
+            .collect();
+        for id in bad {
+            let clean: bool = self.conn().query_row(
+                "SELECT NOT EXISTS(SELECT 1 FROM themes WHERE category_id = ?1 AND deleted_at IS NULL AND (format IS NOT NULL OR page_id IS NOT NULL))",
+                [&id],
+                |r| r.get(0),
+            )?;
+            if clean {
+                self.delete_theme_category_with_themes(&id, &Actor::System)?;
+            }
+        }
+        self.import_theme_bank(NOTION_BANK, false, &Actor::System)?;
+        self.set_setting("themeBankSeeded", &serde_json::Value::Bool(true))
     }
 
     /// Recherche dans les idées (titre, description, notes), sans accents.
@@ -457,6 +527,28 @@ mod tests {
     }
 
     #[test]
+    fn seed_bank_once_and_clean_bad_import() {
+        let d = tempfile::tempdir().unwrap();
+        let a = Atlas::open(d.path()).unwrap();
+        // Simule l'import raté d'une fiche Notion.
+        let bad = a.create_theme_category("05 — Méduse dans l’art", None).unwrap();
+        a.add_theme("Image", Some(bad.id.clone()), None, &Actor::User).unwrap();
+        let mine = a.add_theme("Mon idée à moi", None, None, &Actor::User).unwrap();
+        a.seed_theme_bank().unwrap();
+        a.seed_theme_bank().unwrap();
+        let all = a.list_themes().unwrap();
+        assert_eq!(all.len(), 391 + 1, "banque intégrée + idée personnelle, sans l’import raté");
+        assert!(all.iter().any(|t| t.id == mine.id));
+        assert!(a.theme_categories().unwrap().iter().all(|c| !c.name.starts_with("05")));
+        assert_eq!(a.theme_categories().unwrap().len(), 27);
+        assert!(!NOTION_BANK.contains("version accessible"));
+        // Un fichier qui n'est pas une banque est refusé.
+        let fiche = "# Méduse\n\n## 01 — Les bases\n\n- Qui est Méduse ?\n- Le récit\n";
+        assert!(!a.import_theme_bank(fiche, true, &Actor::User).unwrap().looks_like_bank);
+        assert!(a.import_theme_bank(fiche, false, &Actor::User).is_err());
+    }
+
+    #[test]
     fn explore_creates_card_once() {
         let d = tempfile::tempdir().unwrap();
         let a = Atlas::open(d.path()).unwrap();
@@ -464,7 +556,7 @@ mod tests {
         let t = a.add_theme("Méduse", None, Some("focus".into()), &Actor::User).unwrap();
         a.update_theme(&t.id, ThemePatch { notes: Some(Some("Lire Ovide".into())), ..Default::default() }, &Actor::User).unwrap();
         assert!(a.random_theme(None, 42).unwrap().is_some());
-        let opts = || ExploreOptions { domain_id: None, format: None, content: None, content_text: None };
+        let opts = || ExploreOptions { domain_id: None, format: None, template: true, content: None, content_text: None };
         let pid = a.explore_theme(&t.id, opts(), &Actor::User).unwrap();
         assert_eq!(a.explore_theme(&t.id, opts(), &Actor::User).unwrap(), pid, "pas de doublon");
         let card = a.get_card(&pid).unwrap();
