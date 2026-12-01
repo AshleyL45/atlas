@@ -20,6 +20,8 @@ import { ToastProvider } from "./components/Toast";
 import { api } from "./lib/api";
 import { SettingsProvider, useSettings } from "./lib/settings";
 import { SPACES } from "./lib/spaces";
+import { notifyExternalChange } from "./lib/bus";
+import { AiJournalPage } from "./pages/AiJournalPage";
 import { BanquePage } from "./pages/BanquePage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { CulturePage } from "./pages/CulturePage";
@@ -60,6 +62,12 @@ function Shell() {
   // Capture rapide globale (Ctrl+Alt+N), envoyée par la partie Rust.
   useEffect(() => {
     const un = listen("quick-capture", () => { setPalette(false); setCapture(true); });
+    return () => { void un.then((f) => f()); };
+  }, []);
+
+  // L'IA (serveur MCP, autre processus) a écrit dans Atlas.
+  useEffect(() => {
+    const un = listen("external-change", () => notifyExternalChange());
     return () => { void un.then((f) => f()); };
   }, []);
 
@@ -111,6 +119,7 @@ function Shell() {
           <Route path="/apprentissages" element={<LearningPage />} />
           <Route path="/apprentissages/:id" element={<SubjectPage />} />
           <Route path="/page/:id" element={<KeyedPageView />} />
+          <Route path="/ia" element={<AiJournalPage />} />
           <Route path="/parametres" element={<SettingsPage />} />
           {SPACES.filter((s) => s.phase > 4).map((s) => (
             <Route key={s.path} path={s.path} element={<ComingSoon space={s} />} />

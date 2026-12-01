@@ -12,6 +12,8 @@ pub enum Error {
     NotFound(String),
     #[error("refusé : {0}")]
     Invalid(String),
+    #[error("{0}")]
+    Forbidden(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

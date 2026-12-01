@@ -1,5 +1,8 @@
 // Espace Anglais : en-tête commun et navigation entre les sous-pages.
-import { Copy } from "lucide-react";
+import { Copy, FileInput } from "lucide-react";
+import { useState } from "react";
+import { ImportReportModal } from "../../components/learning/ImportReport";
+import { ai } from "../../lib/ai";
 import { NavLink, Outlet } from "react-router-dom";
 import { useToast } from "../../components/Toast";
 import { useEnglish } from "../../components/learning/common";
@@ -22,9 +25,9 @@ export function usePrepareSession() {
   return async () => {
     if (!en) return;
     try {
-      const ctx = await learning.context(en.id);
-      await navigator.clipboard.writeText(contextAsText(ctx));
-      toast("Contexte copié. Collez-le dans votre conversation avec Claude pour préparer la séance.");
+      const [ctx, help] = await Promise.all([learning.context(en.id), ai.reportHelp()]);
+      await navigator.clipboard.writeText(`${contextAsText(ctx)}\n\n## Compte rendu\n${help}`);
+      toast("Contexte copié. Collez-le dans une conversation avec une IA ; à la fin, elle vous donnera un compte rendu à importer.");
     } catch (e) {
       toast(errorText(e));
     }
@@ -33,6 +36,7 @@ export function usePrepareSession() {
 
 export function EnglishLayout() {
   const prepare = usePrepareSession();
+  const [importing, setImporting] = useState(false);
   return (
     <div className="page fade-in">
       <div className="page-header" style={{ marginBottom: 18 }}>
@@ -40,9 +44,14 @@ export function EnglishLayout() {
           <h1>Anglais</h1>
           <p>À votre rythme, sans rattrapage : on reprend toujours là où vous en étiez.</p>
         </div>
+        <div style={{ display: "flex", gap: 8 }}>
+        <button className="btn" onClick={() => setImporting(true)} title="Coller le compte rendu donné par une IA">
+          <FileInput size={15} strokeWidth={1.9} /> Importer un compte rendu
+        </button>
         <button className="btn" onClick={prepare} title="Copie votre contexte (programme, erreurs, niveau, charte) pour une conversation avec Claude">
           <Copy size={15} strokeWidth={1.9} /> Préparer ma séance
         </button>
+        </div>
       </div>
       <nav className="subnav" aria-label="Sections de l’anglais">
         {TABS.map(([to, label]) => (
@@ -50,6 +59,7 @@ export function EnglishLayout() {
         ))}
       </nav>
       <Outlet />
+      {importing && <ImportReportModal onClose={() => setImporting(false)} />}
     </div>
   );
 }

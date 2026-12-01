@@ -91,6 +91,22 @@ Les migrations sont numérotées (`PRAGMA user_version`) et appliquées au déma
 
 `learning_context()` rassemble tout ce qu'une IA doit savoir avant une séance : c'est ce que copie « Préparer ma séance » et ce que renverra le serveur MCP en phase 5. Les données Notion (séances, programme, chapitre 1 de Sherlock Holmes) sont intégrées au binaire et importées une seule fois.
 
+### Ajouts de la v5 (IA)
+
+**Serveur MCP.** Le même exécutable lancé avec `--mcp` devient un serveur MCP (JSON-RPC, une ligne par message sur l'entrée et la sortie standard), sans fenêtre. Il ouvre la même base SQLite (mode WAL, attente de verrou de 5 s) que l'application, qui peut tourner en même temps. Le protocole et les outils sont dans `atlas-core/src/mcp.rs`, testés sans processus. « Connecter Claude » ajoute l'entrée `atlas` dans `claude_desktop_config.json` (dossier `%APPDATA%\Claude`, et celui de la version Microsoft Store s'il existe) en passant `ATLAS_DATA_DIR`, sans toucher au reste du fichier (copie de sécurité `claude_desktop_config.avant-atlas.json`).
+
+**Markdown.** L'IA écrit en Markdown ; `markdown.rs` le convertit en document de l'éditeur (titres, listes, cases à cocher, tableaux, encadrés `> [!NOTE]`, liens `[[Page]]`) et inversement pour la lecture.
+
+**Autorisations.** Réglage `aiPermissions` : aucun, lecture ou écriture pour anglais, culture, notes, pense-bête, calendrier, quotidien. L'espace `journal` (petit mot du jour) n'est jamais exposé.
+
+| Table | Rôle |
+| --- | --- |
+| `ai_actions` | Journal de l'IA : résumé, détails lisibles et liste d'opérations inverses (`UndoOp`). « Annuler » les rejoue à l'envers. Une page est versionnée avant chaque modification par l'IA. |
+
+L'application surveille ce journal toutes les 2 secondes et rafraîchit l'interface quand une IA a écrit depuis l'extérieur. Une page ouverte est rechargée si aucune saisie n'est en cours.
+
+**Compte rendu collé.** `parse_report_text` lit un bloc ```atlas (JSON) ; le même `SessionReport` sert à l'outil MCP `save_session_report`.
+
 ## Images
 
 Une page stocke une image sous la forme `atlas-media:<fichier>`, indépendante de l'emplacement du dossier. L'application la sert via un protocole interne (`http://atlas.localhost/media/<fichier>` sous Windows). Le serveur de fichiers refuse tout nom qui n'est pas un simple `<uuid>.<ext>` d'un type autorisé : aucun accès possible en dehors de `medias\`.
@@ -112,7 +128,7 @@ Une page stocke une image sous la forme `atlas-media:<fichier>`, indépendante d
 
 La variable d'environnement `ATLAS_DATA_DIR` permet de lancer Atlas sur un autre dossier. Les données de test ne sont jamais mélangées aux vraies.
 
-## Limites connues (v0.4)
+## Limites connues (v0.5)
 
 - **Application non signée** : avertissement Windows au premier lancement. Une signature de code coûte environ 100 à 300 € par an ; inutile pour un usage personnel.
 - **Pas encore de mise à jour automatique** : il faut installer la nouvelle version par-dessus. Prévu en phase 6 (nécessite une clé de signature des mises à jour).

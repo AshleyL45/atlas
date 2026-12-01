@@ -216,10 +216,11 @@ dependencies = [
 
 [[package]]
 name = "atlas"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "atlas-core",
  "chrono",
+ "dirs 6.0.0",
  "serde",
  "serde_json",
  "tauri",
@@ -233,9 +234,10 @@ dependencies = [
 
 [[package]]
 name = "atlas-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "chrono",
+ "pulldown-cmark",
  "rusqlite",
  "serde",
  "serde_json",
@@ -2873,6 +2875,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pulldown-cmark"
+version = "0.13.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b"
+dependencies = [
+ "bitflags",
+ "memchr",
+ "unicase",
+]
+
+[[package]]
 name = "pxfm"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4259,6 +4272,12 @@ dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "unicase"
+version = "2.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-ident"

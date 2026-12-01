@@ -25,6 +25,15 @@ pub const SESSION_KINDS: &[&str] = &[
 pub const SESSION_STATUSES: &[&str] = &["prevue", "faite", "annulee"];
 pub const PROPOSAL_STATUSES: &[&str] = &["en_attente", "prevue", "integree", "ecartee"];
 pub const LEVELS: &[&str] = &["A1", "A2", "B1", "B2", "C1", "C2"];
+/// Libellé français d'une compétence.
+pub fn skill_label(skill: &str) -> &str {
+    SKILLS
+        .iter()
+        .find(|(k, _)| *k == skill)
+        .map(|(_, l)| *l)
+        .unwrap_or(skill)
+}
+
 pub const SKILLS: &[(&str, &str)] = &[
     ("comprehension_ecrite", "Compréhension écrite"),
     ("comprehension_orale", "Compréhension orale"),
@@ -99,7 +108,7 @@ fn check(value: &str, allowed: &[&str], what: &str) -> Result<()> {
     }
 }
 
-fn today() -> String {
+pub fn today() -> String {
     chrono::Local::now().format("%Y-%m-%d").to_string()
 }
 
@@ -981,7 +990,8 @@ impl Atlas {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    pub fn add_review_notion(&self, subject_id: &str, notion: &str) -> Result<()> {
+    /// Ajoute une notion à revoir. Renvoie son identifiant, ou `None` si elle y était déjà.
+    pub fn add_review_notion(&self, subject_id: &str, notion: &str) -> Result<Option<String>> {
         let notion = notion.trim();
         if notion.is_empty() {
             return Err(Error::Invalid("notion vide".into()));
@@ -991,13 +1001,14 @@ impl Atlas {
             .iter()
             .any(|n| norm(&n.notion) == norm(notion))
         {
-            return Ok(());
+            return Ok(None);
         }
+        let id = new_id();
         self.conn().execute(
             "INSERT INTO review_notions (id, subject_id, notion, created_at) VALUES (?1, ?2, ?3, ?4)",
-            params![new_id(), subject_id, notion, now()],
+            params![id, subject_id, notion, now()],
         )?;
-        Ok(())
+        Ok(Some(id))
     }
 
     pub fn review_notion_done(&self, id: &str) -> Result<()> {

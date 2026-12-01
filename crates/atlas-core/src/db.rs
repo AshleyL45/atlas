@@ -409,6 +409,20 @@ const MIGRATIONS: &[&str] = &[
         finished_at TEXT
     );
     "#,
+    // v5 : journal des actions de l'IA, avec de quoi les annuler.
+    r#"
+    CREATE TABLE ai_actions (
+        id        TEXT PRIMARY KEY,
+        at        TEXT NOT NULL,
+        actor     TEXT NOT NULL,
+        tool      TEXT NOT NULL,
+        summary   TEXT NOT NULL,
+        details   TEXT NOT NULL DEFAULT '[]',
+        undo      TEXT NOT NULL DEFAULT '[]',
+        undone_at TEXT
+    );
+    CREATE INDEX ai_actions_at ON ai_actions(at);
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

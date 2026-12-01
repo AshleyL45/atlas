@@ -72,6 +72,23 @@ export function PageView() {
     timer.current = window.setTimeout(flush, SAVE_DELAY);
   }, [flush]);
 
+  // Une IA a peut-être modifié cette page : on la recharge si rien n'est en cours.
+  useEffect(() => {
+    const onExternal = () => {
+      api.getPage(id).then((p) => {
+        if (p.updatedAt === updatedAt) return;
+        if (Object.keys(pending.current).length) {
+          toast("Cette page vient d’être modifiée par l’IA. Vos changements en cours seront enregistrés par-dessus ; l’historique garde la version précédente.");
+          return;
+        }
+        load();
+        toast("Page mise à jour par l’IA.");
+      }).catch(() => {});
+    };
+    window.addEventListener("atlas:external", onExternal);
+    return () => window.removeEventListener("atlas:external", onExternal);
+  }, [id, updatedAt, load, toast]);
+
   // Ne rien perdre en changeant de page ou en fermant la fenêtre.
   useEffect(() => {
     const onHide = () => { void flush(); };

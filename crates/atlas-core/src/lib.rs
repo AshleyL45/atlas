@@ -8,6 +8,7 @@
 
 pub mod actor;
 pub mod agenda;
+pub mod ai;
 pub mod backup;
 pub mod cards;
 pub mod culture;
@@ -16,6 +17,8 @@ pub mod db;
 pub mod error;
 pub mod inbox;
 pub mod learning;
+pub mod markdown;
+pub mod mcp;
 pub mod media;
 pub mod pages;
 pub mod reading;

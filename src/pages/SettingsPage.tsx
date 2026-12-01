@@ -2,6 +2,7 @@ import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { FolderOpen, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useToast } from "../components/Toast";
+import { AiSettings } from "../components/AiSettings";
 import { api, errorText, type AppInfo, type BackupInfo, type PageSummary } from "../lib/api";
 import { backupLabel, bytes, relativeDate } from "../lib/format";
 import { useSettings, type Accent, type ThemeChoice } from "../lib/settings";
@@ -128,6 +129,8 @@ export function SettingsPage() {
           <span className="kbd" style={{ fontSize: 12, padding: "3px 8px" }}>Ctrl Alt N</span>
         </div>
       </section>
+
+      <AiSettings />
 
       <section className="settings-section">
         <h2>Données</h2>

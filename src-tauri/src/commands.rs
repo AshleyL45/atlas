@@ -639,7 +639,10 @@ pub fn review_notions(state: State<AppState>, subject_id: String) -> R<Vec<Revie
 }
 #[tauri::command]
 pub fn review_notion_add(state: State<AppState>, subject_id: String, notion: String) -> R<()> {
-    state.atlas.add_review_notion(&subject_id, &notion)
+    state
+        .atlas
+        .add_review_notion(&subject_id, &notion)
+        .map(|_| ())
 }
 #[tauri::command]
 pub fn review_notion_done(state: State<AppState>, id: String) -> R<()> {
@@ -787,4 +790,56 @@ pub fn chapter_for_page(state: State<AppState>, page_id: String) -> R<Option<Cha
 #[tauri::command]
 pub fn chapter_status(state: State<AppState>, page_id: String, status: String) -> R<()> {
     state.atlas.set_chapter_status(&page_id, &status)
+}
+
+// ---------------------------------------------------------------- IA
+
+use atlas_core::ai::{parse_report_text, report_format_help, AiAction, AiPermission};
+
+#[tauri::command]
+pub fn ai_permissions(state: State<AppState>) -> R<Vec<AiPermission>> {
+    state.atlas.ai_permissions()
+}
+#[tauri::command]
+pub fn ai_set_permission(state: State<AppState>, space: String, access: String) -> R<()> {
+    state.atlas.set_ai_permission(&space, &access)
+}
+#[tauri::command]
+pub fn ai_actions(state: State<AppState>, limit: Option<u32>) -> R<Vec<AiAction>> {
+    state.atlas.list_ai_actions(limit.unwrap_or(200))
+}
+#[tauri::command]
+pub fn ai_undo(state: State<AppState>, id: String) -> R<AiAction> {
+    state.atlas.undo_ai_action(&id)
+}
+#[tauri::command]
+pub fn ai_report_preview(state: State<AppState>, text: String) -> R<Vec<String>> {
+    parse_report_text(&text)?.preview(&state.atlas)
+}
+#[tauri::command]
+pub fn ai_report_import(state: State<AppState>, text: String) -> R<AiAction> {
+    let report = parse_report_text(&text)?;
+    let en = state.atlas.english()?;
+    state.atlas.apply_session_report(
+        &en.id,
+        report,
+        &atlas_core::actor::Actor::Ai("copier-coller".into()),
+        "import",
+    )
+}
+#[tauri::command]
+pub fn ai_report_help() -> String {
+    report_format_help()
+}
+#[tauri::command]
+pub fn claude_status(state: State<AppState>) -> crate::claude::ClaudeStatus {
+    crate::claude::status(&state.data_dir)
+}
+#[tauri::command]
+pub fn claude_connect(state: State<AppState>) -> Result<crate::claude::ClaudeStatus, String> {
+    crate::claude::connect(&state.data_dir)
+}
+#[tauri::command]
+pub fn claude_disconnect(state: State<AppState>) -> Result<crate::claude::ClaudeStatus, String> {
+    crate::claude::disconnect(&state.data_dir)
 }

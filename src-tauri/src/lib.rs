@@ -1,3 +1,4 @@
+mod claude;
 mod commands;
 
 use std::path::PathBuf;
@@ -13,6 +14,7 @@ use tauri_plugin_notification::NotificationExt;
 
 pub struct AppState {
     pub atlas: Arc<Atlas>,
+    pub data_dir: PathBuf,
 }
 
 /// Argument passé par le lancement automatique au démarrage de Windows :
@@ -148,8 +150,30 @@ fn close_to_tray(app: &AppHandle) -> bool {
     setting_bool(app, "closeToTray", true)
 }
 
+/// Surveille les écritures faites par l'IA depuis un autre processus (serveur
+/// MCP) et prévient l'interface pour qu'elle se rafraîchisse.
+fn start_ai_watcher(app: AppHandle, atlas: Arc<Atlas>) {
+    std::thread::spawn(move || {
+        let mut last = atlas.ai_marker().unwrap_or_default();
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            if let Ok(now) = atlas.ai_marker() {
+                if now != last {
+                    last = now;
+                    let _ = app.emit("external-change", ());
+                }
+            }
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // `atlas.exe --mcp` : serveur pour l'application Claude, sans fenêtre.
+    if std::env::args().any(|a| a == claude::MCP_FLAG) {
+        claude::run_mcp_server();
+        return;
+    }
     tauri::Builder::default()
         // Une seule instance : relancer Atlas ramène simplement la fenêtre.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -192,9 +216,11 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle().clone();
-            let atlas = Arc::new(Atlas::open(data_dir(&handle))?);
+            let dir = data_dir(&handle);
+            let atlas = Arc::new(Atlas::open(&dir)?);
             app.manage(AppState {
                 atlas: atlas.clone(),
+                data_dir: dir,
             });
             let _ = atlas.seed_default_habits();
             let _ = atlas.seed_culture_defaults();
@@ -203,6 +229,7 @@ pub fn run() {
             let _ = atlas.seed_subjects();
             let _ = atlas.seed_english_from_notion();
             start_reminder_loop(handle.clone(), atlas.clone());
+            start_ai_watcher(handle.clone(), atlas.clone());
 
             // Capture rapide depuis n'importe où : Ctrl+Alt+N.
             let capture = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN);
@@ -391,6 +418,16 @@ pub fn run() {
             commands::chapter_create,
             commands::chapter_for_page,
             commands::chapter_status,
+            commands::ai_permissions,
+            commands::ai_set_permission,
+            commands::ai_actions,
+            commands::ai_undo,
+            commands::ai_report_preview,
+            commands::ai_report_import,
+            commands::ai_report_help,
+            commands::claude_status,
+            commands::claude_connect,
+            commands::claude_disconnect,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Atlas");

@@ -1,7 +1,7 @@
 import { PanelLeft, Search } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { useSettings } from "../lib/settings";
-import { GROUP_LABELS, SETTINGS_SPACE, SPACES, type SpaceDef } from "../lib/spaces";
+import { AI_SPACE, GROUP_LABELS, SETTINGS_SPACE, SPACES, type SpaceDef } from "../lib/spaces";
 import { AtlasLogo } from "./AtlasLogo";
 
 export function Sidebar({ onSearch }: { onSearch: () => void }) {
@@ -51,6 +51,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
         </div>
       ))}
       <div className="spacer" />
+      {link(AI_SPACE)}
       {link(SETTINGS_SPACE)}
       <div className="save-state" title="Vos données sont enregistrées sur cet ordinateur">
         <span className="dot" />

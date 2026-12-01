@@ -48,6 +48,17 @@ Atlas se lance avec Windows et reste discrètement près de l'horloge, ce qui pe
 - **Flashcards** : un tableau sous un titre « Vocabulaire », « Expressions » ou « Mots et constructions » (mot, sens, exemple) devient un paquet de cartes. Le bouton **Réviser ce chapitre** ou **Réviser ce cours** met le paquet à jour. Vos cartes ajoutées à la main et votre progression sont conservées.
 - **Rappel de révision** facultatif dans **Paramètres** : une notification par jour, seulement s'il y a des cartes à revoir.
 
+### Travailler avec Claude
+
+1. Installez l'application **Claude pour Windows** (claude.ai/download) et lancez-la une fois.
+2. Dans Atlas : **Paramètres**, **Intelligence artificielle**, **Connecter Claude**.
+3. Quittez complètement Claude (clic droit sur son icône près de l'horloge, **Quitter**) puis rouvrez-le.
+4. Dans Claude, dites par exemple « On fait ma séance d'anglais ». Claude lit votre contexte dans Atlas et, à la fin, y enregistre le compte rendu, les erreurs, les flashcards et la suite du programme.
+
+Vous choisissez ce que l'IA peut lire ou modifier, espace par espace. Le petit mot du jour n'est jamais accessible. Tout ce que l'IA enregistre apparaît dans le **Journal de l'IA**, avec un bouton **Annuler**.
+
+Sans connexion, avec n'importe quelle IA : **Préparer ma séance** copie votre contexte et demande à l'IA un compte rendu au bon format, que vous collez ensuite avec **Importer un compte rendu**.
+
 ## Avancement
 
 | Phase | Contenu | État |
@@ -56,7 +67,7 @@ Atlas se lance avec Windows et reste discrètement près de l'horloge, ce qui pe
 | 2. Organisation | Tableau de bord, actions du jour, petit mot, pense-bête, calendrier, rappels, capture rapide | ✅ Version 0.2 |
 | 3. Connaissances | Carnet de culture (galerie, liste, tableau, frise), fiches et modèles, domaines, liens [[…]] et liens retour, banque de thèmes, import Notion | ✅ Version 0.3 |
 | 4. Anglais | Séances et comptes rendus, programme souple, propositions, bloc-notes, journal d'erreurs, cours et fiches, flashcards (révision espacée, quiz), lectures par chapitre, niveau CECRL, Mes apprentissages | ✅ Version 0.4 |
-| 5. IA | Serveur MCP pour Claude, mode copier-coller, permissions, journal de l'IA | À venir |
+| 5. IA | Connexion à l'application Claude (serveur MCP), compte rendu collé, autorisations par espace, journal de l'IA avec annulation | ✅ Version 0.5 |
 | 6. Migration et fiabilité | Import Notion, exports, restauration | À venir |
 
 Le détail des choix techniques est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

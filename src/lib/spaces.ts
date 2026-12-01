@@ -1,5 +1,5 @@
 import {
-  BookOpen, CalendarDays, GraduationCap, House, Languages, Lightbulb, NotebookPen, Settings, StickyNote, Sun,
+  Bot, BookOpen, CalendarDays, GraduationCap, House, Languages, Lightbulb, NotebookPen, Settings, StickyNote, Sun,
   type LucideIcon,
 } from "lucide-react";
 
@@ -55,6 +55,7 @@ export const SPACES: SpaceDef[] = [
 ];
 
 export const SETTINGS_SPACE = { path: "/parametres", label: "Paramètres", icon: Settings };
+export const AI_SPACE = { path: "/ia", label: "Journal de l’IA", icon: Bot };
 
 export const GROUP_LABELS: Record<SpaceDef["group"], string> = {
   vie: "",
