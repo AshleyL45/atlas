@@ -1,0 +1,10 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.log
+.DS_Store
+# Données locales de test : jamais dans le dépôt
+*.db
+*.db-shm
+*.db-wal

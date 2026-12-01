@@ -1,0 +1,49 @@
+# Fabrique l'installateur Windows d'Atlas et le publie dans « Releases ».
+# Se déclenche quand une version est étiquetée (v0.1.0, v0.2.0…)
+# ou à la main depuis l'onglet « Actions » de GitHub.
+name: Version Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tests de la logique métier
+        run: cargo test -p atlas-core
+
+      - name: Dépendances de l'interface
+        run: npm ci
+
+      - name: Construire et publier
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Atlas __VERSION__"
+          releaseBody: |
+            **Installer Atlas** : téléchargez `Atlas___VERSION___x64-setup.exe` ci-dessous, puis double-cliquez dessus.
+
+            Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. C'est normal pour une application personnelle non signée.
+
+            Vos données restent dans `Documents\Atlas` ; installer une nouvelle version ne les efface jamais.
+          releaseDraft: false
+          prerelease: false

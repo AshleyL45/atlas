@@ -1,0 +1,67 @@
+# Atlas
+
+Atlas est un second cerveau numérique **personnel, local et hors ligne** pour Windows 11.
+Il réunit le quotidien, le carnet de culture et l'apprentissage de l'anglais dans une seule application, sans compte ni abonnement.
+
+![Icône d'Atlas](docs/app-icon.png)
+
+## Installer Atlas
+
+1. Ouvrez l'onglet **[Releases](../../releases)** de ce dépôt.
+2. Téléchargez le fichier `Atlas_x.y.z_x64-setup.exe` de la version la plus récente.
+3. Double-cliquez dessus. L'installation se fait pour votre compte Windows, sans droits administrateur.
+4. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur ». Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. C'est normal pour une application personnelle non signée.
+
+Pour mettre à jour, installez simplement la nouvelle version par-dessus : vos données ne sont jamais touchées.
+
+## Où sont mes données ?
+
+Tout est rangé dans **`Documents\Atlas`** :
+
+| Élément | Contenu |
+| --- | --- |
+| `atlas.db` | Toutes vos pages, réglages et historiques (base SQLite, format ouvert) |
+| `medias\` | Vos images et pièces jointes, sous forme de fichiers normaux |
+| `sauvegardes\` | Une copie automatique par jour (les 14 dernières), plus vos sauvegardes manuelles |
+
+Pour changer d'ordinateur, copiez ce dossier. Pour une sécurité maximale, copiez-le de temps en temps sur une clé USB ou dans OneDrive.
+
+## Utiliser Atlas
+
+| Raccourci | Action |
+| --- | --- |
+| `Ctrl` `K` | Rechercher partout (et aller dans un espace) |
+| `Ctrl` `N` | Nouvelle note |
+| `/` dans une page | Insérer un bloc : titre, liste, cases à cocher, encadré, tableau, image, code… |
+| Sélectionner du texte | Gras, italique, souligné, surligné, lien |
+| Glisser ou coller une image | Elle est ajoutée à la page et copiée dans `medias\` |
+
+Atlas se lance avec Windows et reste discrètement près de l'horloge, ce qui permettra les rappels. Fermer la fenêtre la réduit ; pour quitter vraiment, faites un clic droit sur l'icône Atlas près de l'horloge, puis **Quitter**. Les deux comportements se règlent dans **Paramètres**.
+
+## Avancement
+
+| Phase | Contenu | État |
+| --- | --- | --- |
+| 1. Fondations | Application Windows, base locale, navigation, thèmes clair et sombre, éditeur, images, enregistrement automatique, versions, corbeille, sauvegardes | ✅ Version 0.1 |
+| 2. Organisation | Tableau de bord, actions du jour, petit mot, pense-bête, calendrier, notifications | À venir |
+| 3. Connaissances | Carnet de culture, frise, banque de thèmes, liens et liens retour | À venir |
+| 4. Anglais | Séances, programme, propositions, journal d'erreurs, cours, flashcards, lectures | À venir |
+| 5. IA | Serveur MCP pour Claude, mode copier-coller, permissions, journal de l'IA | À venir |
+| 6. Migration et fiabilité | Import Notion, exports, restauration | À venir |
+
+Le détail des choix techniques est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Pour les développeurs
+
+Prérequis : Node.js 22, Rust stable, et sous Windows les outils de compilation C++ (Visual Studio Build Tools).
+
+```bash
+npm install
+npm run tauri dev          # lance Atlas en mode développement
+cargo test -p atlas-core   # tests de la logique métier
+npm run tauri build        # fabrique l'installateur
+```
+
+Pour tester sans toucher à ses vraies données, définir la variable `ATLAS_DATA_DIR` vers un autre dossier.
+
+Publier une version : changer le numéro dans `package.json`, `Cargo.toml` et `src-tauri/tauri.conf.json`, puis étiqueter (`git tag v0.2.0 && git push --tags`). GitHub fabrique alors l'installateur et le publie dans Releases.

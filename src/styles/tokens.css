@@ -1,0 +1,81 @@
+/* Design system d'Atlas : sobre, blanc ou gris très sombre, touches d'accent. */
+
+:root {
+  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius: 9px;
+  --radius-lg: 14px;
+  --shadow-pop: 0 10px 30px rgba(20, 24, 32, 0.12), 0 1px 3px rgba(20, 24, 32, 0.06);
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --sidebar-w: 248px;
+
+  /* Thème clair */
+  --bg: #ffffff;
+  --bg-sidebar: #f8f9fb;
+  --surface: #ffffff;
+  --surface-2: #f4f6f8;
+  --surface-hover: #eff1f4;
+  --border: #e9ebef;
+  --border-strong: #d5d9e0;
+  --text: #1b1e24;
+  --text-2: #3d434d;
+  --muted: #5f6672;
+  --faint: #8b919c;
+  --good: #3fa36b;
+  --danger: #c0392b;
+  --danger-soft: #fbeceb;
+
+  --accent: #2f66d0;
+  --accent-soft: #eef3fc;
+  --accent-text: #2456b8;
+  --on-accent: #ffffff;
+
+  --note-bg: #f6f6f4;
+  --note-border: #d5d3cc;
+  --note-ink: #6e6650;
+  --warn-bg: #fbf3e6;
+  --warn-ink: #8a4e12;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #141518;
+  --bg-sidebar: #18191d;
+  --surface: #1b1d21;
+  --surface-2: #24272c;
+  --surface-hover: #2a2d33;
+  --border: #2a2d33;
+  --border-strong: #3a3e45;
+  --text: #e9eaed;
+  --text-2: #c5c9d0;
+  --muted: #a0a6b0;
+  --faint: #7a808b;
+  --danger: #f08a7e;
+  --danger-soft: #3a2422;
+  --shadow-pop: 0 10px 30px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+  --accent: #8ab0f5;
+  --accent-soft: #1c2536;
+  --accent-text: #a9c4f7;
+  --on-accent: #10141c;
+
+  --note-bg: #22211e;
+  --note-border: #4a473f;
+  --note-ink: #c9bf9f;
+  --warn-bg: #2e2619;
+  --warn-ink: #e7b979;
+
+  color-scheme: dark;
+}
+
+/* Couleurs d'accent au choix */
+:root[data-accent="ardoise"] { --accent: #4b5a70; --accent-soft: #eef1f5; --accent-text: #3b4859; }
+:root[data-accent="sauge"] { --accent: #3f7a5e; --accent-soft: #ebf4ef; --accent-text: #2f6149; }
+:root[data-accent="lavande"] { --accent: #6a5bc2; --accent-soft: #f1effb; --accent-text: #5547a8; }
+:root[data-theme="dark"][data-accent="ardoise"] { --accent: #a7b4c8; --accent-soft: #232933; --accent-text: #c2ccdb; }
+:root[data-theme="dark"][data-accent="sauge"] { --accent: #8cc7a8; --accent-soft: #1d2b24; --accent-text: #a8d6bd; }
+:root[data-theme="dark"][data-accent="lavande"] { --accent: #b3a8f0; --accent-soft: #26233a; --accent-text: #c8c0f5; }

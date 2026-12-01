@@ -1,0 +1,17 @@
+[package]
+name = "atlas-core"
+description = "Logique métier et accès aux données d'Atlas (partagés par l'interface et le serveur MCP)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

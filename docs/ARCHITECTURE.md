@@ -1,0 +1,80 @@
+# Architecture d'Atlas
+
+Ce document explique les choix techniques, ce qui est en place, et les limites connues.
+
+## Vue d'ensemble
+
+```
+┌────────────────────────────┐      ┌───────────────────────────┐
+│ Interface (React + TS)     │      │ Serveur MCP (phase 5)     │
+│ src/                       │      │ atlas.exe --mcp           │
+└─────────────┬──────────────┘      └─────────────┬─────────────┘
+              │ commandes Tauri                   │ outils MCP
+              ▼                                   ▼
+        ┌─────────────────────────────────────────────┐
+        │ atlas-core (Rust) — crates/atlas-core       │
+        │ règles métier, journal, versions, recherche │
+        └──────────────────────┬──────────────────────┘
+                               ▼
+                 Documents\Atlas\atlas.db (SQLite)
+                 Documents\Atlas\medias\
+                 Documents\Atlas\sauvegardes\
+```
+
+**Une seule logique métier.** L'interface et le futur serveur MCP passent tous deux par `atlas-core`. Une règle (par exemple : une IA ne peut pas supprimer définitivement) n'existe donc qu'à un endroit, et s'applique partout.
+
+## Choix techniques
+
+| Domaine | Choix | Pourquoi |
+| --- | --- | --- |
+| Application | Tauri 2 | Installateur léger (quelques Mo), utilise WebView2 déjà présent dans Windows 11, accès natif (zone de notification, démarrage, notifications). |
+| Logique et données | Rust + SQLite (`rusqlite`, SQLite intégré) | Base unique, fiable, lisible par d'autres outils ; aucune installation séparée. |
+| Recherche | SQLite FTS5, insensible aux accents | « egypte » trouve « Égypte » ; recherche par préfixe. |
+| Interface | React 18, TypeScript strict, Vite | Écosystème mûr, typage complet. |
+| Éditeur | TipTap 2 (ProseMirror) | Éditeur par blocs éprouvé ; documents stockés en JSON structuré, convertible en Markdown. |
+| Police | Inter, intégrée à l'application | Fonctionne hors ligne. |
+
+## Modèle de données (v1)
+
+| Table | Rôle |
+| --- | --- |
+| `pages` | Tout contenu rédigé (note, et plus tard fiche de culture, cours, chapitre…). `space` indique l'espace ; `content` est le document JSON ; `content_text` sert à la recherche ; `deleted_at` = corbeille. |
+| `page_versions` | Versions précédentes : au plus une toutes les 10 minutes de modification, et **toujours** avant une modification par une IA. Restaurer une version conserve d'abord l'état courant. |
+| `media` | Images et pièces jointes copiées dans `medias\`, nommées `<uuid>.<ext>`. |
+| `settings` | Réglages (thème, accent, préférences), en clé → JSON. |
+| `change_log` | Journal de toutes les modifications : qui (`user`, `ai:claude`, `system`), quoi, état avant/après. Base du futur « Journal de l'IA » et de l'annulation en un clic. |
+| `pages_fts` | Index de recherche plein texte, tenu à jour par déclencheurs. |
+
+Les migrations sont numérotées (`PRAGMA user_version`) et appliquées au démarrage dans une transaction. Une migration publiée n'est jamais modifiée.
+
+**Préparé pour la synchronisation.** Identifiants UUID, dates de modification partout, journal des changements : ces trois éléments rendent possible une synchronisation future (iPad, second PC) sans refonte.
+
+## Images
+
+Une page stocke une image sous la forme `atlas-media:<fichier>`, indépendante de l'emplacement du dossier. L'application la sert via un protocole interne (`http://atlas.localhost/media/<fichier>` sous Windows). Le serveur de fichiers refuse tout nom qui n'est pas un simple `<uuid>.<ext>` d'un type autorisé : aucun accès possible en dehors de `medias\`.
+
+## Sécurité et confidentialité
+
+- Aucune connexion réseau n'est faite par Atlas.
+- Politique de sécurité du contenu stricte : seules les images (y compris distantes, pour les liens collés) et les vidéos YouTube/Vimeo intégrées sont autorisées.
+- Les actions venant de l'interface sont attribuées à `user` ; seules elles peuvent supprimer définitivement.
+
+## Démarrage et fenêtre
+
+- Une seule instance : relancer Atlas ramène la fenêtre existante.
+- Lancement automatique avec Windows activé au premier démarrage (désactivable) ; Atlas démarre alors réduit (`--minimized`).
+- Fermer la fenêtre la réduit près de l'horloge (désactivable) ; « Quitter » dans le menu de l'icône ferme vraiment.
+- Sauvegarde automatique quotidienne au démarrage, 14 conservées.
+
+## Données de démonstration
+
+La variable d'environnement `ATLAS_DATA_DIR` permet de lancer Atlas sur un autre dossier. Les données de test ne sont jamais mélangées aux vraies.
+
+## Limites connues (v0.1)
+
+- **Application non signée** : avertissement Windows au premier lancement. Une signature de code coûte environ 100 à 300 € par an ; inutile pour un usage personnel.
+- **Pas encore de mise à jour automatique** : il faut installer la nouvelle version par-dessus. Prévu en phase 6 (nécessite une clé de signature des mises à jour).
+- **Déplacement de blocs à la souris** (poignée « ⋮⋮ ») : prévu ; en attendant, couper-coller.
+- **Liens internes entre pages et liens retour** : phase 3.
+- **Pièces jointes PDF dans l'éditeur** : la base les accepte déjà ; l'insertion dans les pages arrive avec les fiches de culture (phase 3).
+- Les images collées depuis un site web sous forme de données intégrées sont conservées telles quelles dans la page plutôt que copiées dans `medias\`.
