@@ -127,6 +127,7 @@ pub fn run() {
             let atlas = Arc::new(Atlas::open(data_dir(&handle))?);
             app.manage(AppState { atlas: atlas.clone() });
             let _ = atlas.seed_default_habits();
+            let _ = atlas.seed_culture_defaults();
             start_reminder_loop(handle.clone(), atlas.clone());
 
             // Capture rapide depuis n'importe où : Ctrl+Alt+N.
@@ -223,6 +224,35 @@ pub fn run() {
             commands::event_create,
             commands::event_update,
             commands::event_delete,
+            commands::domains_list,
+            commands::domain_create,
+            commands::domain_rename,
+            commands::domain_delete,
+            commands::statuses_list,
+            commands::status_create,
+            commands::status_update,
+            commands::status_delete,
+            commands::cards_list,
+            commands::card_get,
+            commands::card_create,
+            commands::card_update,
+            commands::pages_relate,
+            commands::pages_unrelate,
+            commands::pages_related,
+            commands::pages_backlinks,
+            commands::pages_find,
+            commands::theme_categories,
+            commands::theme_category_create,
+            commands::theme_category_update,
+            commands::theme_category_delete,
+            commands::themes_list,
+            commands::theme_add,
+            commands::theme_update,
+            commands::theme_delete,
+            commands::theme_random,
+            commands::theme_explore,
+            commands::themes_import,
+            commands::themes_search,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Atlas");

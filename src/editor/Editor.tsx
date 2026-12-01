@@ -1,29 +1,15 @@
 // Éditeur de pages, façon Notion : « / » pour insérer un bloc, sélection pour
 // mettre en forme, images par glisser-déposer ou copier-coller.
 import { type Editor as TEditor } from "@tiptap/core";
-import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
-import Highlight from "@tiptap/extension-highlight";
-import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
-import Table from "@tiptap/extension-table";
-import TableCell from "@tiptap/extension-table-cell";
-import TableHeader from "@tiptap/extension-table-header";
-import TableRow from "@tiptap/extension-table-row";
-import TaskItem from "@tiptap/extension-task-item";
-import TaskList from "@tiptap/extension-task-list";
-import Underline from "@tiptap/extension-underline";
 import { EditorContent, useEditor } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
-import { common, createLowlight } from "lowlight";
 import { useEffect, useMemo, useRef } from "react";
 import { api, errorText, type JSONContent } from "../lib/api";
 import { MEDIA_PREFIX } from "../lib/media";
 import { BubbleToolbar } from "./BubbleToolbar";
-import { Callout } from "./Callout";
-import { MediaImage } from "./MediaImage";
+import { contentExtensions } from "./extensions";
+import { PageLink } from "./PageLink";
 import { createSlashCommand } from "./SlashCommand";
-
-const lowlight = createLowlight(common);
 
 interface Props {
   initialContent: JSONContent;
@@ -31,6 +17,8 @@ interface Props {
   onError?: (message: string) => void;
   onReady?: (editor: TEditor) => void;
   autofocus?: boolean;
+  /** Page en cours (exclue des suggestions de liens). */
+  pageId?: string;
 }
 
 async function insertImages(editor: TEditor, files: File[], pos: number | undefined, onError?: (m: string) => void) {
@@ -48,7 +36,7 @@ async function insertImages(editor: TEditor, files: File[], pos: number | undefi
 
 const imageFiles = (list: FileList | null | undefined) => Array.from(list ?? []).filter((f) => f.type.startsWith("image/"));
 
-export function Editor({ initialContent, onChange, onError, onReady, autofocus }: Props) {
+export function Editor({ initialContent, onChange, onError, onReady, autofocus, pageId }: Props) {
   // Garder les rappels à jour sans recréer l'éditeur.
   const cb = useRef({ onChange, onError });
   cb.current = { onChange, onError };
@@ -63,26 +51,15 @@ export function Editor({ initialContent, onChange, onError, onReady, autofocus }
       input.click();
     };
     return [
-      StarterKit.configure({ codeBlock: false, heading: { levels: [1, 2, 3] }, dropcursor: { color: "var(--accent)", width: 2 } }),
+      ...contentExtensions({ pageLink: PageLink.configure({ excludeId: pageId ?? null }) }),
       Placeholder.configure({
         includeChildren: false,
         placeholder: ({ node }) =>
-          node.type.name === "heading" ? "Titre" : "Écrivez, ou tapez « / » pour insérer un bloc…",
+          node.type.name === "heading" ? "Titre" : "Écrivez, tapez « / » pour un bloc ou « [[ » pour lier une page…",
       }),
-      Underline,
-      Highlight.configure({ multicolor: false }),
-      Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" } }),
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      Table.configure({ resizable: true, lastColumnResizable: false }),
-      TableRow,
-      TableHeader,
-      TableCell,
-      CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
-      MediaImage,
-      Callout,
       createSlashCommand(pickImage),
     ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const editor = useEditor({

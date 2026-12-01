@@ -79,3 +79,23 @@
 :root[data-theme="dark"][data-accent="ardoise"] { --accent: #a7b4c8; --accent-soft: #232933; --accent-text: #c2ccdb; }
 :root[data-theme="dark"][data-accent="sauge"] { --accent: #8cc7a8; --accent-soft: #1d2b24; --accent-text: #a8d6bd; }
 :root[data-theme="dark"][data-accent="lavande"] { --accent: #b3a8f0; --accent-soft: #26233a; --accent-text: #c8c0f5; }
+
+/* Teintes douces des domaines (couvertures sans image) */
+:root {
+  --tint-0-bg: #eef0f4; --tint-0-ink: #5f6672;
+  --tint-1-bg: #e8eef9; --tint-1-ink: #3f63a8;
+  --tint-2-bg: #e7f1ef; --tint-2-ink: #3b7569;
+  --tint-3-bg: #efedf7; --tint-3-ink: #5d5895;
+  --tint-4-bg: #f5eee7; --tint-4-ink: #8f6544;
+  --tint-5-bg: #eef2e8; --tint-5-ink: #5d7343;
+  --tint-6-bg: #f4ecef; --tint-6-ink: #8c4f63;
+}
+:root[data-theme="dark"] {
+  --tint-0-bg: #23262c; --tint-0-ink: #a0a6b0;
+  --tint-1-bg: #1f2a3c; --tint-1-ink: #9db8ec;
+  --tint-2-bg: #1d2b29; --tint-2-ink: #8fc7ba;
+  --tint-3-bg: #26243a; --tint-3-ink: #b5afe6;
+  --tint-4-bg: #2d251e; --tint-4-ink: #d8b08c;
+  --tint-5-bg: #232a1d; --tint-5-ink: #b3cb92;
+  --tint-6-bg: #2d2126; --tint-6-ink: #e0a3b6;
+}

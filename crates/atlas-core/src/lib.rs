@@ -9,6 +9,7 @@
 pub mod actor;
 pub mod agenda;
 pub mod backup;
+pub mod culture;
 pub mod daily;
 pub mod db;
 pub mod error;
@@ -16,6 +17,7 @@ pub mod inbox;
 pub mod media;
 pub mod pages;
 pub mod settings;
+pub mod themes;
 mod util;
 
 use std::path::{Path, PathBuf};

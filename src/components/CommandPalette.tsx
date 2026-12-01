@@ -1,8 +1,8 @@
 // Recherche rapide (Ctrl+K) : retrouver une page ou aller dans un espace.
-import { FileText, Plus, Search } from "lucide-react";
+import { BookOpen, FileText, Lightbulb, Plus, Search } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, type SearchHit } from "../lib/api";
+import { api, themes, type SearchHit, type Theme } from "../lib/api";
 import { SETTINGS_SPACE, SPACES, spaceLabel } from "../lib/spaces";
 
 interface Item {
@@ -27,13 +27,17 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
+  const [ideas, setIdeas] = useState<Theme[]>([]);
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const q = query.trim();
-    if (!q) { setHits([]); return; }
-    const t = window.setTimeout(() => api.search(q, 12).then(setHits).catch(() => setHits([])), 120);
+    if (!q) { setHits([]); setIdeas([]); return; }
+    const t = window.setTimeout(() => {
+      api.search(q, 12).then((h) => setHits(h.filter((x) => x.space !== "journal"))).catch(() => setHits([]));
+      themes.search(q, 5).then(setIdeas).catch(() => setIdeas([]));
+    }, 120);
     return () => window.clearTimeout(t);
   }, [query]);
 
@@ -49,6 +53,23 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
       sub: <>{spaceLabel(h.space)} · {highlight(h.snippet)}</>,
       run: () => go(`/page/${h.id}`),
     }));
+    for (const t of ideas) {
+      out.push({
+        key: `t-${t.id}`,
+        group: "Banque de thèmes",
+        icon: <Lightbulb size={16} strokeWidth={1.8} />,
+        title: t.title,
+        sub: t.pageId ? "Déjà transformé en fiche" : "Idée à explorer",
+        run: () => go(t.pageId ? `/page/${t.pageId}` : "/themes"),
+      });
+    }
+    out.push({
+      key: "new-card",
+      group: "Actions",
+      icon: <BookOpen size={16} strokeWidth={1.8} />,
+      title: query.trim() ? `Nouvelle fiche « ${query.trim()} »` : "Nouvelle fiche du carnet",
+      run: () => go(`/culture?nouvelle=${encodeURIComponent(query.trim() || "1")}`),
+    });
     out.push({
       key: "new-note",
       group: "Actions",
@@ -66,7 +87,7 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hits, query]);
+  }, [hits, ideas, query]);
 
   useEffect(() => setIndex(0), [items.length, query]);
   useEffect(() => {

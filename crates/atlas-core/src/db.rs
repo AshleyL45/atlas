@@ -164,6 +164,75 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX idx_events_start ON events(start);
     "#,
+    // v3 — connaissances : carnet de culture, liens entre pages, banque de thèmes.
+    r#"
+    -- Domaines et sous-domaines (parent_id), créés librement.
+    CREATE TABLE domains (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        parent_id  TEXT REFERENCES domains(id),
+        sort_key   REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    );
+    -- Statuts des fiches, modifiables. `done` = sens « terminé » (toujours modifiable).
+    CREATE TABLE statuses (
+        id       TEXT PRIMARY KEY,
+        name     TEXT NOT NULL,
+        tone     TEXT NOT NULL DEFAULT 'neutral',
+        done     INTEGER NOT NULL DEFAULT 0,
+        sort_key REAL NOT NULL DEFAULT 0
+    );
+    -- Propriétés d'une fiche du carnet (la page elle-même est dans `pages`).
+    -- Période facultative pour la frise : années (négatives = avant notre ère).
+    CREATE TABLE culture_cards (
+        page_id      TEXT PRIMARY KEY REFERENCES pages(id) ON DELETE CASCADE,
+        domain_id    TEXT REFERENCES domains(id),
+        format       TEXT NOT NULL DEFAULT 'focus',
+        status_id    TEXT REFERENCES statuses(id),
+        date         TEXT,
+        period_start INTEGER,
+        period_end   INTEGER,
+        period_label TEXT
+    );
+    -- Fiches reliées explicitement (relation symétrique : a < b).
+    CREATE TABLE page_relations (
+        a          TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        b          TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (a, b)
+    );
+    -- Liens internes écrits dans le texte ([[…]]), recalculés à chaque enregistrement.
+    CREATE TABLE page_links (
+        source_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+        target_id TEXT NOT NULL,
+        PRIMARY KEY (source_id, target_id)
+    );
+    CREATE INDEX idx_links_target ON page_links(target_id);
+
+    -- Banque de thèmes : la réserve de curiosité.
+    CREATE TABLE theme_categories (
+        id         TEXT PRIMARY KEY,
+        name       TEXT NOT NULL,
+        emoji      TEXT,
+        sort_key   REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+    );
+    CREATE TABLE themes (
+        id          TEXT PRIMARY KEY,
+        title       TEXT NOT NULL,
+        category_id TEXT REFERENCES theme_categories(id),
+        format      TEXT,
+        description TEXT,
+        notes       TEXT,
+        page_id     TEXT REFERENCES pages(id),
+        explored_at TEXT,
+        sort_key    REAL NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        deleted_at  TEXT
+    );
+    CREATE INDEX idx_themes_cat ON themes(category_id, deleted_at);
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

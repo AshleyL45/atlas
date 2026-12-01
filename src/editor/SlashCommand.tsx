@@ -1,6 +1,7 @@
 // Menu « / » : taper une barre oblique pour insérer un bloc.
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import { ReactRenderer } from "@tiptap/react";
+import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import {
   AlertTriangle, Code2, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Minus, PenLine,
@@ -105,7 +106,7 @@ const SlashMenu = forwardRef<MenuRef, SuggestionProps<SlashItem>>(function Slash
   );
 });
 
-function place(el: HTMLElement, rect: DOMRect | null | undefined) {
+export function placePopup(el: HTMLElement, rect: DOMRect | null | undefined) {
   if (!rect) return;
   const h = el.offsetHeight || 320;
   const below = rect.bottom + 6;
@@ -123,6 +124,7 @@ export function createSlashCommand(pickImage: PickImage) {
       return [
         Suggestion<SlashItem>({
           editor: this.editor,
+          pluginKey: new PluginKey("slashCommand"),
           char: "/",
           allow: ({ state }) => !state.selection.$from.parent.type.spec.code,
           items: ({ query }) => {
@@ -141,11 +143,11 @@ export function createSlashCommand(pickImage: PickImage) {
                 popup.className = "slash-popup";
                 popup.appendChild(renderer.element);
                 document.body.appendChild(popup);
-                requestAnimationFrame(() => popup && place(popup, props.clientRect?.()));
+                requestAnimationFrame(() => popup && placePopup(popup, props.clientRect?.()));
               },
               onUpdate: (props) => {
                 renderer?.updateProps(props);
-                if (popup) place(popup, props.clientRect?.());
+                if (popup) placePopup(popup, props.clientRect?.());
               },
               onKeyDown: (props) => {
                 if (props.event.key === "Escape") { close(); return true; }

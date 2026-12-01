@@ -258,6 +258,13 @@ impl Atlas {
                 "UPDATE pages SET content = ?2, content_text = ?3 WHERE id = ?1",
                 params![id, serde_json::to_string(c)?, patch.content_text.clone().unwrap_or_default()],
             )?;
+            // Liens internes ([[…]]) : recalculés pour les liens retour.
+            tx.execute("DELETE FROM page_links WHERE source_id = ?1", [id])?;
+            for target in crate::culture::extract_links(c) {
+                if target != id {
+                    tx.execute("INSERT OR IGNORE INTO page_links (source_id, target_id) VALUES (?1, ?2)", params![id, target])?;
+                }
+            }
         }
         tx.execute("UPDATE pages SET updated_at = ?2 WHERE id = ?1", params![id, ts])?;
         let after = tx.query_row(&format!("SELECT {PAGE_COLS} FROM pages WHERE id = ?1"), [id], row_to_page)?;

@@ -57,6 +57,21 @@ Ce document explique les choix techniques, ce qui est en place, et les limites c
 
 Les rappels sont vérifiés toutes les 30 secondes par Atlas, y compris réduit près de l'horloge, et envoyés comme notifications Windows. La capture rapide (`Ctrl+Alt+N`) est un raccourci global.
 
+### Ajouts de la v3 (connaissances)
+
+| Table | Rôle |
+| --- | --- |
+| `domains` | Domaines et sous-domaines du carnet, créés librement. Supprimer un sous-domaine renvoie ses fiches au domaine parent. |
+| `statuses` | Statuts modifiables (À explorer, En cours, Terminé…). « Terminé » reste toujours modifiable. |
+| `culture_cards` | Propriétés d'une fiche (la fiche est une page de l'espace `culture`) : format Panorama/Dossier/Focus, domaine, statut, date, période en années (négatives = av. J.-C.) pour la frise. |
+| `page_relations` | Fiches reliées explicitement (relation symétrique). |
+| `page_links` | Liens écrits dans le texte avec `[[`, recalculés à chaque enregistrement : ce sont les liens retour (« Mentionnée dans… »). |
+| `theme_categories`, `themes` | La banque de thèmes. « Explorer ce sujet » crée la fiche et mémorise son lien : une idée ne peut produire qu'une fiche, jamais de doublon. |
+
+**Imports Notion.** La banque de thèmes est lue côté Rust (`parse_theme_bank`, testé sur l'export réel : 391 idées, 27 catégories) avec prévisualisation et détection des doublons. Une fiche du carnet est convertie côté interface : Markdown → HTML (`marked`) → document de l'éditeur (`@tiptap/html`), images comprises si elles sont sélectionnées.
+
+**Affichages de l'éditeur.** Les encadrés et les liens internes utilisent des affichages ProseMirror natifs (sans React) : c'est plus robuste lors des changements de page.
+
 Les migrations sont numérotées (`PRAGMA user_version`) et appliquées au démarrage dans une transaction. Une migration publiée n'est jamais modifiée.
 
 **Préparé pour la synchronisation.** Identifiants UUID, dates de modification partout, journal des changements : ces trois éléments rendent possible une synchronisation future (iPad, second PC) sans refonte.
@@ -82,13 +97,13 @@ Une page stocke une image sous la forme `atlas-media:<fichier>`, indépendante d
 
 La variable d'environnement `ATLAS_DATA_DIR` permet de lancer Atlas sur un autre dossier. Les données de test ne sont jamais mélangées aux vraies.
 
-## Limites connues (v0.2)
+## Limites connues (v0.3)
 
 - **Application non signée** : avertissement Windows au premier lancement. Une signature de code coûte environ 100 à 300 € par an ; inutile pour un usage personnel.
 - **Pas encore de mise à jour automatique** : il faut installer la nouvelle version par-dessus. Prévu en phase 6 (nécessite une clé de signature des mises à jour).
 - **Déplacement de blocs à la souris** (poignée « ⋮⋮ ») : prévu ; en attendant, couper-coller.
-- **Liens internes entre pages et liens retour** : phase 3.
-- **Pièces jointes PDF dans l'éditeur** : la base les accepte déjà ; l'insertion dans les pages arrive avec les fiches de culture (phase 3).
+- **Pièces jointes PDF dans l'éditeur** : la base les accepte déjà ; l'insertion dans les pages reste à faire.
+- **Vue graphique des liens** (façon Obsidian) : plus tard.
 - **Rappels** : envoyés seulement si Atlas tourne (c'est le cas par défaut, lancé au démarrage de Windows). Un clic sur la notification n'ouvre pas encore l'événement.
 - **Répétitions** : une modification s'applique à toutes les occurrences (pas encore d'exception pour une seule date).
 - Les images collées depuis un site web sous forme de données intégrées sont conservées telles quelles dans la page plutôt que copiées dans `medias\`.

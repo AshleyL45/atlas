@@ -1,7 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { useEffect, useState } from "react";
-import { HashRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { HashRouter, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { CommandPalette } from "./components/CommandPalette";
 import { ComingSoon } from "./components/ComingSoon";
 import { QuickCapture } from "./components/QuickCapture";
@@ -10,7 +11,9 @@ import { ToastProvider } from "./components/Toast";
 import { api } from "./lib/api";
 import { SettingsProvider, useSettings } from "./lib/settings";
 import { SPACES } from "./lib/spaces";
+import { BanquePage } from "./pages/BanquePage";
 import { CalendarPage } from "./pages/CalendarPage";
+import { CulturePage } from "./pages/CulturePage";
 import { Home } from "./pages/Home";
 import { PenseBetePage } from "./pages/PenseBetePage";
 import { QuotidienPage } from "./pages/QuotidienPage";
@@ -18,10 +21,17 @@ import { NotesPage } from "./pages/NotesPage";
 import { PageView } from "./pages/PageView";
 import { SettingsPage } from "./pages/SettingsPage";
 
+// Une page = un écran neuf : rien ne passe d'une page à l'autre.
+function KeyedPageView() {
+  const { id } = useParams();
+  return <PageView key={id} />;
+}
+
 function Shell() {
   const [palette, setPalette] = useState(false);
   const [capture, setCapture] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const { ready } = useSettings();
 
   useEffect(() => {
@@ -44,6 +54,13 @@ function Shell() {
     return () => { void un.then((f) => f()); };
   }, []);
 
+  // Liens internes cliqués dans l'éditeur.
+  useEffect(() => {
+    const go = (e: Event) => navigate((e as CustomEvent<string>).detail);
+    window.addEventListener("atlas:navigate", go);
+    return () => window.removeEventListener("atlas:navigate", go);
+  }, [navigate]);
+
   // Premier lancement : activer le démarrage avec Windows (désactivable ensuite).
   useEffect(() => {
     api.settings().then(async (s) => {
@@ -58,19 +75,23 @@ function Shell() {
     <div className="app">
       <Sidebar onSearch={() => setPalette(true)} />
       <main className="main">
+        <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/notes" element={<NotesPage />} />
           <Route path="/quotidien" element={<QuotidienPage />} />
           <Route path="/calendrier" element={<CalendarPage />} />
           <Route path="/pense-bete" element={<PenseBetePage />} />
-          <Route path="/page/:id" element={<PageView />} />
+          <Route path="/culture" element={<CulturePage />} />
+          <Route path="/themes" element={<BanquePage />} />
+          <Route path="/page/:id" element={<KeyedPageView />} />
           <Route path="/parametres" element={<SettingsPage />} />
-          {SPACES.filter((s) => s.phase > 2).map((s) => (
+          {SPACES.filter((s) => s.phase > 3).map((s) => (
             <Route key={s.path} path={s.path} element={<ComingSoon space={s} />} />
           ))}
           <Route path="*" element={<Home />} />
         </Routes>
+        </ErrorBoundary>
       </main>
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       {capture && <QuickCapture onClose={() => setCapture(false)} />}

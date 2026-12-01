@@ -3,7 +3,10 @@ import type { Editor as TEditor } from "@tiptap/core";
 import { ChevronRight, History, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { CardCover, CardHeader, LinksPanel } from "../components/culture/CardHeader";
 import { useToast } from "../components/Toast";
+import { forgetTitle } from "../editor/PageLink";
+import { notifyChange } from "../lib/bus";
 import { Editor } from "../editor/Editor";
 import { api, errorText, type Page, type PagePatch, type PageVersion } from "../lib/api";
 import { dateTime, relativeDate } from "../lib/format";
@@ -23,6 +26,7 @@ export function PageView() {
   const [updatedAt, setUpdatedAt] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
+  const [cover, setCover] = useState<string | null>(null);
   const pending = useRef<PagePatch>({});
   const timer = useRef<number>();
   const editorRef = useRef<TEditor | null>(null);
@@ -33,6 +37,7 @@ export function PageView() {
     api.getPage(id).then((p) => {
       setPage(p);
       setTitle(p.title);
+      setCover(p.coverMedia);
       setUpdatedAt(p.updatedAt);
       setEditorKey((k) => k + 1);
     }).catch(() => setMissing(true));
@@ -48,6 +53,8 @@ export function PageView() {
     try {
       const saved = await api.updatePage(id, patch);
       setUpdatedAt(saved.updatedAt);
+      if (patch.title !== undefined) { forgetTitle(id); notifyChange("culture"); }
+      notifyChange("pages");
       if (!Object.keys(pending.current).length) setStatus("saved");
     } catch (e) {
       pending.current = { ...patch, ...pending.current };
@@ -127,6 +134,7 @@ export function PageView() {
       </div>
 
       <article className="doc">
+        {page.space === "culture" && <CardCover pageId={id} cover={cover} onCoverChange={setCover} />}
         <textarea
           ref={titleRef}
           className="doc-title"
@@ -143,15 +151,25 @@ export function PageView() {
             }
           }}
         />
-        <div className="doc-meta">Modifiée {relativeDate(updatedAt)} · créée le {dateTime(page.createdAt)}</div>
+        {page.space === "culture" ? (
+          <>
+            <div className="muted small" style={{ marginBottom: 14 }}>Modifiée {relativeDate(updatedAt)} · créée le {dateTime(page.createdAt)}</div>
+            <CardHeader pageId={id} />
+            <div style={{ borderBottom: "1px solid var(--border)", margin: "6px 0 26px" }} />
+          </>
+        ) : (
+          <div className="doc-meta">Modifiée {relativeDate(updatedAt)} · créée le {dateTime(page.createdAt)}</div>
+        )}
         <Editor
           key={editorKey}
           initialContent={page.content}
           onChange={(content, contentText) => queue({ content, contentText })}
           onError={toast}
           onReady={onReady}
+          pageId={id}
         />
       </article>
+      <LinksPanel pageId={id} />
 
       {showHistory && (
         <VersionsModal

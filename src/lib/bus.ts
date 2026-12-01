@@ -2,7 +2,7 @@
 // qui l'affichent se rafraîchissent (ex. capture rapide → pense-bête).
 import { useEffect, useRef } from "react";
 
-export type Topic = "habits" | "inbox" | "events" | "pages" | "daynote";
+export type Topic = "habits" | "inbox" | "events" | "pages" | "daynote" | "culture" | "themes";
 
 export function notifyChange(topic: Topic) {
   window.dispatchEvent(new CustomEvent("atlas:change", { detail: topic }));

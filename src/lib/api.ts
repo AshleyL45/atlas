@@ -212,3 +212,119 @@ export const agenda = {
   update: (id: string, input: EventInput) => invoke<CalEvent>("event_update", { id, input }),
   remove: (id: string) => invoke<void>("event_delete", { id }),
 };
+
+// ---------------------------------------------------------------- Carnet de culture
+
+export type CardFormat = "panorama" | "dossier" | "focus";
+
+export interface Domain {
+  id: string;
+  name: string;
+  parentId: string | null;
+  sortKey: number;
+}
+
+export type StatusTone = "neutral" | "accent" | "good" | "warm";
+
+export interface Status {
+  id: string;
+  name: string;
+  tone: StatusTone;
+  done: boolean;
+  sortKey: number;
+}
+
+export interface CultureCard {
+  pageId: string;
+  title: string;
+  coverMedia: string | null;
+  excerpt: string;
+  domainId: string | null;
+  format: CardFormat;
+  statusId: string | null;
+  date: string | null;
+  periodStart: number | null;
+  periodEnd: number | null;
+  periodLabel: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CardPatch {
+  domainId?: string | null;
+  format?: CardFormat;
+  statusId?: string | null;
+  date?: string | null;
+  periodStart?: number | null;
+  periodEnd?: number | null;
+  periodLabel?: string | null;
+}
+
+export const culture = {
+  domains: () => invoke<Domain[]>("domains_list"),
+  createDomain: (name: string, parentId: string | null = null) => invoke<Domain>("domain_create", { name, parentId }),
+  renameDomain: (id: string, name: string) => invoke<void>("domain_rename", { id, name }),
+  deleteDomain: (id: string) => invoke<void>("domain_delete", { id }),
+  statuses: () => invoke<Status[]>("statuses_list"),
+  createStatus: (name: string, tone: StatusTone) => invoke<Status>("status_create", { name, tone }),
+  updateStatus: (id: string, name: string, tone: StatusTone) => invoke<void>("status_update", { id, name, tone }),
+  deleteStatus: (id: string) => invoke<void>("status_delete", { id }),
+  cards: () => invoke<CultureCard[]>("cards_list"),
+  card: (pageId: string) => invoke<CultureCard>("card_get", { pageId }),
+  createCard: (card: { title: string; domainId?: string | null; format?: CardFormat; statusId?: string | null; date?: string | null; content?: JSONContent; contentText?: string }) =>
+    invoke<CultureCard>("card_create", { card }),
+  updateCard: (pageId: string, patch: CardPatch) => invoke<CultureCard>("card_update", { pageId, patch }),
+  relate: (a: string, b: string) => invoke<void>("pages_relate", { a, b }),
+  unrelate: (a: string, b: string) => invoke<void>("pages_unrelate", { a, b }),
+  related: (id: string) => invoke<PageSummary[]>("pages_related", { id }),
+  backlinks: (id: string) => invoke<PageSummary[]>("pages_backlinks", { id }),
+  findPages: (query: string, limit = 8) => invoke<PageSummary[]>("pages_find", { query, limit }),
+};
+
+// ---------------------------------------------------------------- Banque de thèmes
+
+export interface ThemeCategory {
+  id: string;
+  name: string;
+  emoji: string | null;
+  sortKey: number;
+  count: number;
+}
+
+export interface Theme {
+  id: string;
+  title: string;
+  categoryId: string | null;
+  format: CardFormat | null;
+  description: string | null;
+  notes: string | null;
+  pageId: string | null;
+  exploredAt: string | null;
+  createdAt: string;
+}
+
+export interface ImportReport {
+  categoriesFound: number;
+  categoriesCreated: number;
+  themesFound: number;
+  themesCreated: number;
+  duplicates: number;
+  skipped: string[];
+}
+
+export const themes = {
+  categories: () => invoke<ThemeCategory[]>("theme_categories"),
+  createCategory: (name: string, emoji: string | null = null) => invoke<ThemeCategory>("theme_category_create", { name, emoji }),
+  updateCategory: (id: string, name: string, emoji: string | null) => invoke<void>("theme_category_update", { id, name, emoji }),
+  deleteCategory: (id: string) => invoke<void>("theme_category_delete", { id }),
+  list: () => invoke<Theme[]>("themes_list"),
+  add: (title: string, categoryId: string | null, format: CardFormat | null) => invoke<Theme>("theme_add", { title, categoryId, format }),
+  update: (id: string, patch: { title?: string; categoryId?: string | null; format?: CardFormat | null; description?: string | null; notes?: string | null }) =>
+    invoke<Theme>("theme_update", { id, patch }),
+  remove: (id: string) => invoke<void>("theme_delete", { id }),
+  random: (categoryId: string | null) => invoke<Theme | null>("theme_random", { categoryId, seed: Math.floor(Math.random() * 2 ** 52) }),
+  explore: (id: string, options: { domainId: string | null; format: CardFormat | null; content?: JSONContent; contentText?: string }) =>
+    invoke<string>("theme_explore", { id, options }),
+  importBank: (markdown: string, dryRun: boolean) => invoke<ImportReport>("themes_import", { markdown, dryRun }),
+  search: (query: string, limit = 8) => invoke<Theme[]>("themes_search", { query, limit }),
+};
