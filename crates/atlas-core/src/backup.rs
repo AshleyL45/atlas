@@ -26,16 +26,27 @@ pub struct BackupInfo {
 impl Atlas {
     /// Sauvegarde immédiate. `automatic` sert au tri et au nettoyage.
     pub fn backup_now(&self, automatic: bool) -> Result<BackupInfo> {
+        let info = self.backup_named(if automatic { "auto" } else { "manuelle" })?;
+        if automatic {
+            self.prune_auto_backups()?;
+        }
+        Ok(info)
+    }
+
+    /// Sauvegarde nommée `atlas_<prefix>_<date>.db`.
+    pub fn backup_named(&self, prefix: &str) -> Result<BackupInfo> {
+        let automatic = prefix == "auto";
         let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S");
-        let prefix = if automatic { "auto" } else { "manuelle" };
-        let file_name = format!("atlas_{prefix}_{stamp}.db");
+        let mut file_name = format!("atlas_{prefix}_{stamp}.db");
+        let mut n = 2;
+        while self.backup_dir().join(&file_name).exists() {
+            file_name = format!("atlas_{prefix}_{stamp}_{n}.db");
+            n += 1;
+        }
         let path = self.backup_dir().join(&file_name);
         {
             let conn = self.conn();
             conn.backup(DatabaseName::Main, &path, None)?;
-        }
-        if automatic {
-            self.prune_auto_backups()?;
         }
         let size = std::fs::metadata(&path)?.len();
         Ok(BackupInfo {

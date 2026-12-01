@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Atlas",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "identifier": "fr.atlas.secondcerveau",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -29,7 +29,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "Atlas",
     "shortDescription": "Atlas, second cerveau numérique local",
     "longDescription": "Atlas réunit le quotidien, le carnet de culture et l'apprentissage de l'anglais dans une application personnelle, locale et hors ligne.",
@@ -44,12 +46,23 @@
     ],
     "windows": {
       "nsis": {
-        "languages": ["French"],
+        "languages": [
+          "French"
+        ],
         "displayLanguageSelector": false,
         "installMode": "currentUser"
-      },
-      "wix": {
-        "language": "fr-FR"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ3OTZEMEExOTI2RUVDNkMKUldSczdHNlNvZENXUjE5cFVOSXVRNjJKRVY1ay9SV2VmUTU1WmFyRXA3eFAxejg5NmZ4c09VSksK",
+      "endpoints": [
+        "https://github.com/AshleyL45/atlas/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

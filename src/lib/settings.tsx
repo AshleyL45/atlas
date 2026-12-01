@@ -14,6 +14,7 @@ export interface Settings {
   reviewReminder: boolean;
   reviewReminderTime: string;
   newCardsPerDay: number;
+  autoUpdate: boolean;
 }
 
 const DEFAULTS: Settings = {
@@ -26,6 +27,7 @@ const DEFAULTS: Settings = {
   reviewReminder: false,
   reviewReminderTime: "18:00",
   newCardsPerDay: 15,
+  autoUpdate: true,
 };
 
 interface Ctx {

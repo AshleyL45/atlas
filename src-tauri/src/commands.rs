@@ -843,3 +843,43 @@ pub fn claude_connect(state: State<AppState>) -> Result<crate::claude::ClaudeSta
 pub fn claude_disconnect(state: State<AppState>) -> Result<crate::claude::ClaudeStatus, String> {
     crate::claude::disconnect(&state.data_dir)
 }
+
+// ---------------------------------------------------------------- Exports et restauration
+
+use atlas_core::export::ExportInfo;
+
+#[tauri::command]
+pub fn backup_restore(state: State<AppState>, file_name: String) -> R<BackupInfo> {
+    state.atlas.restore_backup(&file_name)
+}
+#[tauri::command]
+pub fn export_all(state: State<AppState>) -> R<ExportInfo> {
+    state.atlas.export_all()
+}
+#[tauri::command]
+pub fn export_page(state: State<AppState>, id: String) -> R<ExportInfo> {
+    state.atlas.export_page_markdown(&id)
+}
+/// Montre un fichier d'Atlas dans l'Explorateur (seulement dans le dossier de données).
+#[tauri::command]
+pub fn reveal_path(app: AppHandle, state: State<AppState>, path: String) -> Result<(), String> {
+    let p = std::path::PathBuf::from(&path);
+    if !p.starts_with(state.atlas.data_dir()) {
+        return Err("chemin hors du dossier d'Atlas".into());
+    }
+    app.opener()
+        .reveal_item_in_dir(p)
+        .map_err(|e| e.to_string())
+}
+
+/// Ouvre un fichier joint (PDF…) avec l'application habituelle de Windows.
+#[tauri::command]
+pub fn media_open(app: AppHandle, state: State<AppState>, file_name: String) -> Result<(), String> {
+    let (path, _) = state
+        .atlas
+        .media_path(&file_name)
+        .ok_or("fichier introuvable")?;
+    app.opener()
+        .open_path(path.display().to_string(), None::<&str>)
+        .map_err(|e| e.to_string())
+}

@@ -32,6 +32,14 @@ pub fn mime_for(ext: &str) -> Option<&'static str> {
         "avif" => "image/avif",
         "svg" => "image/svg+xml",
         "pdf" => "application/pdf",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "odt" => "application/vnd.oasis.opendocument.text",
+        "txt" => "text/plain",
+        "epub" => "application/epub+zip",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
         _ => return None,
     })
 }

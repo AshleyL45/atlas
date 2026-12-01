@@ -128,14 +128,22 @@ Une page stocke une image sous la forme `atlas-media:<fichier>`, indépendante d
 
 La variable d'environnement `ATLAS_DATA_DIR` permet de lancer Atlas sur un autre dossier. Les données de test ne sont jamais mélangées aux vraies.
 
-## Limites connues (v0.5)
+### Ajouts de la v6 (fiabilité)
+
+**Mises à jour.** Extension `updater` de Tauri : Atlas lit `latest.json` dans la dernière version publiée sur GitHub (dépôt public). Les installateurs sont signés avec une clé dont la partie privée est dans les secrets du dépôt (`TAURI_SIGNING_PRIVATE_KEY` et son mot de passe) ; la clé publique est dans `tauri.conf.json`. Sans cette clé, impossible de publier une mise à jour acceptée par les Atlas installés : la garder précieusement. Seul l'installateur NSIS est produit.
+
+**Restauration.** `restore_backup` vérifie la sauvegarde (`PRAGMA quick_check`), sauvegarde l'état courant (`atlas_avant-restauration_…`), recopie la sauvegarde dans la connexion ouverte avec l'API de sauvegarde de SQLite, puis applique les migrations manquantes. L'interface se recharge ensuite.
+
+**Exports.** `export.rs` : ZIP avec `pages/<espace>/<titre>.md`, `medias/`, `atlas.json` (toutes les tables sauf l'index de recherche) et un `LISEZMOI.txt`. Les images `atlas-media:` deviennent des chemins relatifs.
+
+**Fichiers joints.** Nœud `fileAttachment` (PDF, Word, Excel, PowerPoint, texte, EPUB, audio) : une carte dans la page qui ouvre le fichier avec l'application de Windows (commande `media_open`, limitée au dossier `medias`).
+
+## Limites connues (v0.6)
 
 - **Application non signée** : avertissement Windows au premier lancement. Une signature de code coûte environ 100 à 300 € par an ; inutile pour un usage personnel.
-- **Pas encore de mise à jour automatique** : il faut installer la nouvelle version par-dessus. Prévu en phase 6 (nécessite une clé de signature des mises à jour).
-- **Déplacement de blocs à la souris** (poignée « ⋮⋮ ») : prévu ; en attendant, couper-coller.
-- **Pièces jointes PDF dans l'éditeur** : la base les accepte déjà ; l'insertion dans les pages reste à faire.
+- **Premier bloc d'une page** : la poignée de déplacement n'apparaît pas sur le tout premier paragraphe (limite de l'extension) ; on peut déplacer les autres blocs au-dessus.
+- **Tableaux** : ils ne se déplacent pas encore avec la poignée.
 - **Vue graphique des liens** (façon Obsidian) : plus tard.
 - **Rappels** : envoyés seulement si Atlas tourne (c'est le cas par défaut, lancé au démarrage de Windows). Un clic sur la notification n'ouvre pas encore l'événement.
 - **Répétitions** : une modification s'applique à toutes les occurrences (pas encore d'exception pour une seule date).
-- **Séances dans le calendrier** : pas encore affichées ; la file du programme donne des dates indicatives.
 - Les images collées depuis un site web sous forme de données intégrées sont conservées telles quelles dans la page plutôt que copiées dans `medias\`.

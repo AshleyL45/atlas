@@ -14,6 +14,7 @@ import StarterKit from "@tiptap/starter-kit";
 import type { AnyExtension } from "@tiptap/core";
 import { common, createLowlight } from "lowlight";
 import { Callout } from "./Callout";
+import { FileAttachment } from "./FileAttachment";
 import { MediaImage } from "./MediaImage";
 import { PageLinkNode } from "./PageLink";
 
@@ -33,6 +34,7 @@ export function contentExtensions(opts: { pageLink?: AnyExtension } = {}): AnyEx
     TableCell,
     CodeBlockLowlight.configure({ lowlight, defaultLanguage: null }),
     MediaImage,
+    FileAttachment,
     Callout,
     opts.pageLink ?? PageLinkNode,
   ];

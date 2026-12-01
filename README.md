@@ -12,7 +12,7 @@ Il réunit le quotidien, le carnet de culture et l'apprentissage de l'anglais da
 3. Double-cliquez dessus. L'installation se fait pour votre compte Windows, sans droits administrateur.
 4. Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur ». Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. C'est normal pour une application personnelle non signée.
 
-Pour mettre à jour, installez simplement la nouvelle version par-dessus : vos données ne sont jamais touchées.
+À partir de la version 0.6, Atlas se met à jour tout seul : quand une nouvelle version existe, un bandeau propose **Mettre à jour**, et Atlas redémarre. Vos données ne sont jamais touchées. (Depuis une version plus ancienne, installez une dernière fois la nouvelle version par-dessus.)
 
 ## Où sont mes données ?
 
@@ -48,6 +48,12 @@ Atlas se lance avec Windows et reste discrètement près de l'horloge, ce qui pe
 - **Flashcards** : un tableau sous un titre « Vocabulaire », « Expressions » ou « Mots et constructions » (mot, sens, exemple) devient un paquet de cartes. Le bouton **Réviser ce chapitre** ou **Réviser ce cours** met le paquet à jour. Vos cartes ajoutées à la main et votre progression sont conservées.
 - **Rappel de révision** facultatif dans **Paramètres** : une notification par jour, seulement s'il y a des cartes à revoir.
 
+### Sauvegardes et exports
+
+- **Revenir en arrière** : Paramètres, Données, **Revenir à une sauvegarde…**. L'état actuel est d'abord sauvegardé, pour pouvoir annuler.
+- **Tout exporter** : un fichier ZIP dans `Documents\Atlas\exports`, avec chaque page en Markdown (lisible par Obsidian, Notion, Word…), les images et toutes les données dans `atlas.json`.
+- **Une page** : bouton d'export en haut à droite, en Markdown ou en PDF (via **Imprimer**, puis « Microsoft Print to PDF »).
+
 ### Travailler avec Claude
 
 1. Installez l'application **Claude pour Windows** (claude.ai/download) et lancez-la une fois.
@@ -68,7 +74,7 @@ Sans connexion, avec n'importe quelle IA : **Préparer ma séance** copie votre 
 | 3. Connaissances | Carnet de culture (galerie, liste, tableau, frise), fiches et modèles, domaines, liens [[…]] et liens retour, banque de thèmes, import Notion | ✅ Version 0.3 |
 | 4. Anglais | Séances et comptes rendus, programme souple, propositions, bloc-notes, journal d'erreurs, cours et fiches, flashcards (révision espacée, quiz), lectures par chapitre, niveau CECRL, Mes apprentissages | ✅ Version 0.4 |
 | 5. IA | Connexion à l'application Claude (serveur MCP), compte rendu collé, autorisations par espace, journal de l'IA avec annulation | ✅ Version 0.5 |
-| 6. Migration et fiabilité | Import Notion, exports, restauration | À venir |
+| 6. Fiabilité | Mises à jour automatiques, restauration d'une sauvegarde, export complet (Markdown, JSON, images), export d'une page (Markdown, PDF), séances dans le calendrier, déplacement des blocs, fichiers PDF dans les pages | ✅ Version 0.6 |
 
 Le détail des choix techniques est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

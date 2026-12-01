@@ -22,6 +22,7 @@ import { SettingsProvider, useSettings } from "./lib/settings";
 import { SPACES } from "./lib/spaces";
 import { notifyExternalChange } from "./lib/bus";
 import { AiJournalPage } from "./pages/AiJournalPage";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { BanquePage } from "./pages/BanquePage";
 import { CalendarPage } from "./pages/CalendarPage";
 import { CulturePage } from "./pages/CulturePage";
@@ -92,6 +93,7 @@ function Shell() {
     <div className="app">
       <Sidebar onSearch={() => setPalette(true)} />
       <main className="main">
+        <UpdateBanner />
         <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route path="/" element={<Home />} />

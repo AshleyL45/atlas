@@ -1,6 +1,6 @@
 // Écran d'une page : titre, éditeur, enregistrement automatique, historique.
 import type { Editor as TEditor } from "@tiptap/core";
-import { ChevronRight, Copy, History, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, Download, FileDown, History, Printer, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CardCover, CardHeader, LinksPanel } from "../components/culture/CardHeader";
@@ -29,6 +29,7 @@ export function PageView() {
   const [showHistory, setShowHistory] = useState(false);
   const [editorKey, setEditorKey] = useState(0);
   const [cover, setCover] = useState<string | null>(null);
+  const [exportMenu, setExportMenu] = useState(false);
   const pending = useRef<PagePatch>({});
   const timer = useRef<number>();
   const editorRef = useRef<TEditor | null>(null);
@@ -153,6 +154,26 @@ export function PageView() {
             }}>
             <Copy size={16} strokeWidth={1.8} />
           </button>
+          <div style={{ position: "relative" }}>
+            <button type="button" className="icon-btn" title="Exporter" aria-label="Exporter" aria-expanded={exportMenu} onClick={() => setExportMenu(!exportMenu)}>
+              <Download size={16} strokeWidth={1.8} />
+            </button>
+            {exportMenu && (
+              <>
+                <div className="menu-backdrop" onClick={() => setExportMenu(false)} />
+                <div className="menu" role="menu">
+                  <button role="menuitem" onClick={async () => {
+                    setExportMenu(false);
+                    await flush();
+                    try { const x = await api.exportPage(id); toast(`Exportée : ${x.fileName}`); await api.reveal(x.path).catch(() => {}); } catch (e) { toast(errorText(e)); }
+                  }}><FileDown size={15} /> Markdown (.md)</button>
+                  <button role="menuitem" onClick={async () => { setExportMenu(false); await flush(); window.setTimeout(() => window.print(), 50); }}>
+                    <Printer size={15} /> Imprimer ou PDF
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
           <button type="button" className="icon-btn" title="Mettre à la corbeille" aria-label="Mettre à la corbeille" onClick={trash}>
             <Trash2 size={16} strokeWidth={1.8} />
           </button>

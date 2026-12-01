@@ -15,6 +15,7 @@ pub mod culture;
 pub mod daily;
 pub mod db;
 pub mod error;
+pub mod export;
 pub mod inbox;
 pub mod learning;
 pub mod markdown;

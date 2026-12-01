@@ -179,6 +179,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![MINIMIZED_FLAG]),
@@ -428,6 +430,11 @@ pub fn run() {
             commands::claude_status,
             commands::claude_connect,
             commands::claude_disconnect,
+            commands::backup_restore,
+            commands::export_all,
+            commands::export_page,
+            commands::reveal_path,
+            commands::media_open,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Atlas");

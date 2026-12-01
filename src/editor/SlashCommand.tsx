@@ -4,7 +4,7 @@ import { ReactRenderer } from "@tiptap/react";
 import { PluginKey } from "@tiptap/pm/state";
 import Suggestion, { type SuggestionKeyDownProps, type SuggestionProps } from "@tiptap/suggestion";
 import {
-  AlertTriangle, Code2, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Minus, PenLine,
+  AlertTriangle, Code2, Paperclip, Heading1, Heading2, Heading3, ImageIcon, Info, List, ListChecks, ListOrdered, Minus, PenLine,
   Quote, Table, Text, TextQuote, type LucideIcon,
 } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
@@ -22,7 +22,7 @@ export type PickImage = (editor: Editor) => void;
 
 const norm = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
-export function slashItems(pickImage: PickImage): SlashItem[] {
+export function slashItems(pickImage: PickImage, pickFile?: PickImage): SlashItem[] {
   return [
     { title: "Texte", hint: "Paragraphe simple", icon: Text, keywords: "paragraphe texte p",
       run: (e, r) => e.chain().focus().deleteRange(r).setParagraph().run() },
@@ -52,6 +52,8 @@ export function slashItems(pickImage: PickImage): SlashItem[] {
       run: (e, r) => e.chain().focus().deleteRange(r).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
     { title: "Image", hint: "Depuis un fichier", icon: ImageIcon, keywords: "image photo illustration",
       run: (e, r) => { e.chain().focus().deleteRange(r).run(); pickImage(e); } },
+    ...(pickFile ? [{ title: "Fichier", hint: "PDF, Word, Excel…", icon: Paperclip, keywords: "fichier pdf document piece jointe word excel",
+      run: (e: Editor, r: Range) => { e.chain().focus().deleteRange(r).run(); pickFile(e); } }] : []),
     { title: "Bloc de code", hint: "Avec coloration", icon: Code2, keywords: "code programme",
       run: (e, r) => e.chain().focus().deleteRange(r).toggleCodeBlock().run() },
     { title: "Séparateur", hint: "Ligne horizontale", icon: Minus, keywords: "separateur ligne hr",
@@ -116,8 +118,8 @@ export function placePopup(el: HTMLElement, rect: DOMRect | null | undefined) {
   el.style.left = `${Math.max(12, left)}px`;
 }
 
-export function createSlashCommand(pickImage: PickImage) {
-  const all = slashItems(pickImage);
+export function createSlashCommand(pickImage: PickImage, pickFile?: PickImage) {
+  const all = slashItems(pickImage, pickFile);
   return Extension.create({
     name: "slashCommand",
     addProseMirrorPlugins() {

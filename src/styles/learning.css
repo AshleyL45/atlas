@@ -164,3 +164,24 @@ a.btn { text-decoration: none; }
 .import-preview ul { margin: 0; padding-left: 18px; line-height: 1.6; }
 .claude-card .label { font-weight: 500; font-size: 14px; }
 .claude-card .hint { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
+
+/* ---------- Mises à jour, sauvegardes, export ---------- */
+.update-banner {
+  position: sticky; top: 0; z-index: 25; display: flex; align-items: center; gap: 12px; padding: 10px 20px;
+  background: var(--accent-soft); color: var(--text); font-size: 13.5px; border-bottom: 1px solid var(--border);
+}
+.update-banner > svg { color: var(--accent-text); flex-shrink: 0; }
+.backup-list { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 4px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+.menu-backdrop { position: fixed; inset: 0; z-index: 29; }
+.doc-actions .menu { right: 0; top: 36px; }
+
+/* Impression (et « Enregistrer en PDF ») : seulement la page. */
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body, #root, .app, .main { height: auto !important; overflow: visible !important; background: #fff !important; }
+  .sidebar, .doc-topbar, .update-banner, .toast, .links-panel, .props button, .icon-btn, .btn, .bubble-menu { display: none !important; }
+  .main { display: block; }
+  .ProseMirror { color: #111; }
+  .ProseMirror table, .ProseMirror pre, .ProseMirror img, .callout { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

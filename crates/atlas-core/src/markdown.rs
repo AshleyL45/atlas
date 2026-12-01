@@ -506,6 +506,17 @@ fn block(b: &Value, indent: &str, out: &mut String) {
                 .unwrap_or("image");
             out.push_str(&format!("{indent}![{alt}]({src})\n\n"));
         }
+        "fileAttachment" => {
+            let src = b
+                .pointer("/attrs/src")
+                .and_then(|s| s.as_str())
+                .unwrap_or("");
+            let name = b
+                .pointer("/attrs/name")
+                .and_then(|s| s.as_str())
+                .unwrap_or("Fichier");
+            out.push_str(&format!("{indent}[{name}]({src})\n\n"));
+        }
         "table" => {
             for (i, row) in kids.iter().enumerate() {
                 let cells: Vec<String> = row

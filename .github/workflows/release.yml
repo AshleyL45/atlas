@@ -36,7 +36,11 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Signature des mises à jour automatiques (clé gardée dans les secrets du dépôt).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          updaterJsonPreferNsis: true
           tagName: v__VERSION__
           releaseName: "Atlas __VERSION__"
           releaseBody: |
@@ -44,6 +48,6 @@ jobs:
 
             Au premier lancement, Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. C'est normal pour une application personnelle non signée.
 
-            Vos données restent dans `Documents\Atlas` ; installer une nouvelle version ne les efface jamais.
+            Vos données restent dans `Documents\Atlas` ; installer une nouvelle version ne les efface jamais. À partir de la version 0.6, Atlas se met à jour tout seul.
           releaseDraft: false
           prerelease: false

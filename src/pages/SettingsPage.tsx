@@ -1,5 +1,6 @@
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { FolderOpen, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Archive, FolderOpen, History, RefreshCw, RotateCcw, Save, Trash2 } from "lucide-react";
+import { findUpdate } from "../lib/updater";
 import { useEffect, useState } from "react";
 import { useToast } from "../components/Toast";
 import { AiSettings } from "../components/AiSettings";
@@ -33,7 +34,7 @@ export function SettingsPage() {
 
   const loadTrash = async () => {
     const out: PageSummary[] = [];
-    for (const space of ["notes", "journal"]) {
+    for (const space of ["notes", "journal", "culture", "cours", "lecture"]) {
       const [all, live] = await Promise.all([api.listPages(space, true), api.listPages(space)]);
       const liveIds = new Set(live.map((p) => p.id));
       out.push(...all.filter((p) => !liveIds.has(p.id)));
@@ -56,6 +57,37 @@ export function SettingsPage() {
   const backupNow = async () => {
     try { const b = await api.backupNow(); toast(`Sauvegarde créée : ${b.fileName}`); setBackups(await api.backups()); }
     catch (e) { toast(errorText(e)); }
+  };
+
+  const [showBackups, setShowBackups] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const restore = async (b: BackupInfo) => {
+    if (!window.confirm(`Revenir à la sauvegarde du ${backupLabel(b.fileName)} ?\n\nTout ce qui a été fait depuis sera remplacé. L’état actuel est d’abord sauvegardé : vous pourrez y revenir.`)) return;
+    try {
+      setBusy(true);
+      await api.restoreBackup(b.fileName);
+      toast("Sauvegarde restaurée. Atlas se recharge…");
+      window.setTimeout(() => window.location.reload(), 900);
+    } catch (e) { setBusy(false); toast(errorText(e)); }
+  };
+
+  const exportAll = async () => {
+    try {
+      setBusy(true);
+      const x = await api.exportAll();
+      toast(`Export prêt : ${x.pages} pages, ${x.medias} fichiers (${bytes(x.size)}).`);
+      await api.reveal(x.path).catch(() => {});
+    } catch (e) { toast(errorText(e)); }
+    finally { setBusy(false); }
+  };
+
+  const checkUpdate = async () => {
+    setBusy(true);
+    const u = await findUpdate();
+    setBusy(false);
+    if (u) window.dispatchEvent(new CustomEvent("atlas:update", { detail: u }));
+    else toast("Atlas est à jour.");
   };
 
   return (
@@ -139,6 +171,7 @@ export function SettingsPage() {
         <div style={{ display: "flex", gap: 10, margin: "14px 0 6px" }}>
           <button className="btn" onClick={() => api.openDataDir().catch((e) => toast(errorText(e)))}><FolderOpen size={15} /> Ouvrir le dossier</button>
           <button className="btn" onClick={backupNow}><Save size={15} /> Sauvegarder maintenant</button>
+          <button className="btn" onClick={exportAll} disabled={busy} title="Toutes vos pages en Markdown, les images et les données, dans un fichier ZIP"><Archive size={15} /> Tout exporter</button>
         </div>
         <div className="setting-row" style={{ alignItems: "flex-start" }}>
           <div>
@@ -150,10 +183,25 @@ export function SettingsPage() {
               <>
                 <div>{backups.length} sauvegarde{backups.length > 1 ? "s" : ""}</div>
                 <div>Dernière : {backupLabel(backups[0].fileName)} · {bytes(backups[0].size)}</div>
+                <button className="link-btn" style={{ marginTop: 4 }} onClick={() => setShowBackups(!showBackups)}>{showBackups ? "Masquer" : "Revenir à une sauvegarde…"}</button>
               </>
             )}
           </div>
         </div>
+        {showBackups && (
+          <div className="backup-list">
+            {backups.map((b) => (
+              <div key={b.fileName} className="list-row" style={{ cursor: "default", padding: "8px 10px" }}>
+                <History size={15} className="muted" />
+                <div style={{ flex: 1 }}>
+                  <div className="list-title" style={{ fontSize: 13.5 }}>{backupLabel(b.fileName)}</div>
+                  <div className="list-meta">{b.fileName.includes("avant-restauration") ? "Avant une restauration" : b.automatic ? "Automatique" : "Manuelle"} · {bytes(b.size)}</div>
+                </div>
+                <button className="btn btn-sm" disabled={busy} onClick={() => restore(b)}><RotateCcw size={14} /> Restaurer</button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="settings-section">
@@ -180,7 +228,14 @@ export function SettingsPage() {
 
       <section className="settings-section">
         <h2>À propos</h2>
-        <p style={{ marginBottom: 0 }}>Atlas {info?.version ?? ""} · vos données restent sur cet ordinateur, sans compte ni abonnement.</p>
+        <p>Atlas {info?.version ?? ""} · vos données restent sur cet ordinateur, sans compte ni abonnement.</p>
+        <div className="setting-row">
+          <div><div className="label">Mises à jour automatiques</div><div className="hint">Atlas vérifie de temps en temps s’il existe une nouvelle version et vous la propose. Rien n’est installé sans votre accord.</div></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button className="btn btn-sm" onClick={checkUpdate} disabled={busy}><RefreshCw size={14} /> Vérifier</button>
+            <Toggle checked={settings.autoUpdate} onChange={(v) => update("autoUpdate", v)} label="Mises à jour automatiques" />
+          </div>
+        </div>
       </section>
     </div>
   );

@@ -2,7 +2,9 @@
 // Vues mois, semaine et jour ; un clic sur une journée en montre le détail.
 import { Check, ChevronLeft, ChevronRight, Lock, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useEnglish } from "../components/learning/common";
+import { indicativeDates, learning, type Session } from "../lib/learning";
 import { HabitIcon } from "../components/daily/HabitIcon";
 import { EventModal } from "../components/daily/EventModal";
 import { OccurrenceRow } from "../components/daily/UpcomingList";
@@ -63,6 +65,10 @@ export function CalendarPage() {
   const [done, setDone] = useState<DoneEntry[]>([]);
   const [events, setEvents] = useState<Occurrence[]>([]);
   const [modal, setModal] = useState<{ date: string; event?: CalEvent } | null>(null);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [rhythm, setRhythm] = useState(3);
+  const en = useEnglish();
+  const navigate = useNavigate();
 
   const set = (patch: { jour?: string; vue?: View }) => {
     const next = { jour: patch.jour ?? selected, vue: patch.vue ?? view };
@@ -81,6 +87,33 @@ export function CalendarPage() {
   }, [range.from, range.to]);
   useEffect(load, [load]);
   useOnChange(["habits", "events"], load);
+
+  // Séances d'anglais : faites (à leur date) et prévues (dates indicatives du programme).
+  const loadSessions = useCallback(() => {
+    if (!en) return;
+    learning.context(en.id).then((c) => setRhythm(c.rhythmPerWeek)).catch(() => {});
+    learning.sessions(en.id).then(setSessions).catch(() => {});
+  }, [en]);
+  useEffect(loadSessions, [loadSessions]);
+  useOnChange(["learning"], loadSessions);
+  const allEvents = useMemo(() => {
+    const planned = sessions.filter((s) => s.status === "prevue").sort((a, b) => (a.queuePos ?? 0) - (b.queuePos ?? 0));
+    const dates = indicativeDates(planned.length, rhythm);
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const asOcc = (s: Session, date: string, prevue: boolean): Occurrence => ({
+      start: `${date}T00:00`, end: null,
+      event: { id: `session:${s.id}`, title: `Anglais · ${s.title.replace(/^Séance [^:]{1,12}:\s*/, "")}${prevue ? " (indicatif)" : ""}`, start: `${date}T00:00`, end: null, allDay: true, kind: "seance", location: null, notes: null, reminderMinutes: null, recurrence: null },
+    });
+    const extra: Occurrence[] = [
+      ...sessions.filter((s) => s.status === "faite" && s.date).map((s) => asOcc(s, s.date as string, false)),
+      ...planned.map((s, i) => asOcc(s, s.date ?? iso(dates[i]), !s.date)),
+    ].filter((o) => o.start.slice(0, 10) >= range.from && o.start.slice(0, 10) <= range.to);
+    return [...events, ...extra];
+  }, [events, sessions, rhythm, range.from, range.to]);
+  const openEvent = (date: string, ev: CalEvent) => {
+    if (ev.id.startsWith("session:")) navigate(`/anglais/seances/${ev.id.slice(8)}`);
+    else setModal({ date, event: ev });
+  };
 
   const step = (dir: 1 | -1) => {
     if (view === "mois") set({ jour: addMonths(selected, dir) });
@@ -121,7 +154,7 @@ export function CalendarPage() {
               <div className="cal-head">{["Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam.", "Dim."].map((d) => <div key={d}>{d}</div>)}</div>
               <div className="cal-cells">
                 {range.days.map((d) => {
-                  const it = itemsFor(d, done, events);
+                  const it = itemsFor(d, done, allEvents);
                   const lines = [
                     ...it.events.map((o) => ({ key: `e${o.event.id}${o.start}`, dot: o.event.kind === "seance" ? "dot-plan" : "dot-rdv", time: o.event.allDay ? "" : timeOf(o.start), text: o.event.title })),
                     ...it.done.map((e) => ({ key: `d${e.habitId}`, dot: "dot-done", time: "", text: e.name })),
@@ -144,14 +177,14 @@ export function CalendarPage() {
           {view === "semaine" && (
             <div className="week-cols">
               {range.days.map((d) => {
-                const it = itemsFor(d, done, events);
+                const it = itemsFor(d, done, allEvents);
                 return (
                   <div key={d} role="button" tabIndex={0} className={`week-col${d === today() ? " is-today" : ""}${d === selected ? " selected" : ""}`}
                     onClick={() => set({ jour: d })} onDoubleClick={() => setModal({ date: d })} onKeyDown={(e) => e.key === "Enter" && set({ jour: d })}>
                     <div className="week-col-head"><span className="wd">{fr.weekdayShort(d)}</span><span className="num">{Number(d.slice(8))}</span></div>
                     {it.events.map((o) => (
                       <button key={`${o.event.id}${o.start}`} type="button" className={`ev-pill ${o.event.kind}`} style={{ textAlign: "left", borderTop: "none", borderRight: "none", borderBottom: "none", cursor: "pointer", color: "var(--text)", font: "inherit", fontSize: 12 }}
-                        onClick={(e) => { e.stopPropagation(); setModal({ date: d, event: o.event }); }}>
+                        onClick={(e) => { e.stopPropagation(); openEvent(d, o.event); }}>
                         <span className="t">{o.event.allDay ? "Journée" : `${timeOf(o.start)}${o.end ? `–${timeOf(o.end)}` : ""}`}</span>{o.event.title}
                       </button>
                     ))}
@@ -164,14 +197,14 @@ export function CalendarPage() {
 
           {view === "jour" && (
             <div style={{ maxWidth: 560, display: "flex", flexDirection: "column", gap: 14 }}>
-              <DayDetail date={selected} done={done} events={events} onOpen={(ev) => setModal({ date: selected, event: ev })} onAdd={() => setModal({ date: selected })} />
+              <DayDetail date={selected} done={done} events={allEvents} onOpen={(ev) => openEvent(selected, ev)} onAdd={() => setModal({ date: selected })} />
             </div>
           )}
         </div>
 
         {view !== "jour" && (
           <aside className="cal-aside" aria-label="Détail de la journée">
-            <DayDetail date={selected} done={done} events={events} onOpen={(ev) => setModal({ date: selected, event: ev })} onAdd={() => setModal({ date: selected })} />
+            <DayDetail date={selected} done={done} events={allEvents} onOpen={(ev) => openEvent(selected, ev)} onAdd={() => setModal({ date: selected })} />
           </aside>
         )}
       </div>

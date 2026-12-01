@@ -56,6 +56,8 @@ export interface BackupInfo {
   automatic: boolean;
 }
 
+export interface ExportInfo { path: string; fileName: string; pages: number; medias: number; size: number }
+
 export interface AppInfo {
   version: string;
   dataDir: string;
@@ -96,6 +98,11 @@ export const api = {
 
   backupNow: () => invoke<BackupInfo>("backup_now"),
   backups: () => invoke<BackupInfo[]>("backups_list"),
+  restoreBackup: (fileName: string) => invoke<BackupInfo>("backup_restore", { fileName }),
+  exportAll: () => invoke<ExportInfo>("export_all"),
+  exportPage: (id: string) => invoke<ExportInfo>("export_page", { id }),
+  reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  openMedia: (fileName: string) => invoke<void>("media_open", { fileName }),
 };
 
 /** Le message d'erreur lisible renvoyé par Rust. */
